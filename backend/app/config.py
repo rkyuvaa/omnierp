@@ -11,6 +11,13 @@ class Settings(BaseSettings):
     VAPID_PRIVATE_KEY: str = ""
     VAPID_EMAIL: str = "mailto:rkyuvaa@gmail.com"
 
+    # Leave & Attendance Assistant LLM Settings (provider-agnostic)
+    LLM_PROVIDER: str = "gemini"
+    GEMINI_API_KEY: str = ""
+    LLM_MODEL: str = "gemini-2.5-flash"
+    LLM_BASE_URL: str = ""
+    LLM_API_KEY: str = ""
+
     class Config:
         env_file = ".env"
         extra = "ignore"

@@ -191,3 +191,131 @@ def get_current_employee_optional(current_user: User = Depends(get_current_user)
             db.refresh(emp)
     return emp
 
+
+# ── Additive HR Leave Assistant RBAC Context ──────────────────────────────────
+from dataclasses import dataclass
+from typing import Optional, Set
+
+
+@dataclass
+class HRAccessContext:
+    user: User
+    employee: Optional[object]
+    scope: str          # "own" | "team" | "branch" | "all"
+    can_read: bool
+    can_create: bool
+    is_hr_admin: bool
+    can_edit_ai: bool = False  # AI is strictly Read + Create only
+
+
+def get_hr_access_context(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> HRAccessContext:
+    """Resolve user's HR data scope (own/team/branch/all) and Leave Assistant permissions."""
+    from app.models import Role
+    from app.hr_models import HREmployee
+
+    emp = get_current_employee_optional(current_user, db)
+    hr_admin = is_hr_admin(current_user, db)
+
+    if current_user.is_superadmin or hr_admin:
+        return HRAccessContext(
+            user=current_user,
+            employee=emp,
+            scope="all",
+            can_read=True,
+            can_create=True,
+            is_hr_admin=True,
+            can_edit_ai=False,
+        )
+
+    allowed = current_user.allowed_modules or {}
+    role_id = allowed.get("hr") if isinstance(allowed, dict) else None
+    if not role_id:
+        role_id = current_user.role_id
+
+    scope = None
+    can_read = True
+    can_create = True
+
+    if role_id:
+        role = db.query(Role).filter(Role.id == role_id).first()
+        if role and isinstance(role.permissions, dict):
+            perms = role.permissions
+            mod_perm = (perms.get("modules") or {}).get("hr")
+            if isinstance(mod_perm, dict):
+                if mod_perm.get("enabled") is False:
+                    can_read = False
+                    can_create = False
+                else:
+                    scope = mod_perm.get("scope")
+                    menus = mod_perm.get("menus") or {}
+                    la_menu = menus.get("/hr/leave-assistant")
+                    if isinstance(la_menu, dict):
+                        can_read = bool(la_menu.get("read", False))
+                        can_create = bool(la_menu.get("create", False))
+                    else:
+                        # Fallback to /hr/requests if role predates /hr/leave-assistant
+                        req_menu = menus.get("/hr/requests")
+                        if isinstance(req_menu, dict):
+                            can_read = bool(req_menu.get("read", True))
+                            can_create = bool(req_menu.get("create", True))
+            else:
+                # Legacy flat permissions fallback
+                if perms.get("view_own_records_only"):
+                    scope = "own"
+                elif perms.get("view_team_records_only"):
+                    scope = "team"
+                if "can_read" in perms:
+                    can_read = bool(perms.get("can_read"))
+                if "can_create" in perms:
+                    can_create = bool(perms.get("can_create"))
+
+    if not scope:
+        if emp and db.query(HREmployee).filter(HREmployee.manager_id == emp.id).first():
+            scope = "team"
+        else:
+            scope = "own"
+
+    if scope not in ("own", "team", "branch", "all"):
+        scope = "own"
+
+    return HRAccessContext(
+        user=current_user,
+        employee=emp,
+        scope=scope,
+        can_read=can_read,
+        can_create=can_create,
+        is_hr_admin=False,
+        can_edit_ai=False,
+    )
+
+
+def get_allowed_employee_ids(ctx: HRAccessContext, db: Session) -> Optional[Set[int]]:
+    """Return allowed HREmployee IDs for the context, or None when scope is 'all'."""
+    from app.hr_models import HREmployee
+
+    if ctx.scope == "all" or ctx.is_hr_admin:
+        return None
+    if not ctx.employee:
+        return set()
+
+    emp_id = ctx.employee.id
+    if ctx.scope == "own":
+        return {emp_id}
+
+    if ctx.scope == "team":
+        reports = db.query(HREmployee.id).filter(HREmployee.manager_id == emp_id).all()
+        return {emp_id} | {r[0] for r in reports}
+
+    if ctx.scope == "branch":
+        branch_id = getattr(ctx.employee, "branch_id", None)
+        if not branch_id:
+            return {emp_id}
+        branch_emps = db.query(HREmployee.id).filter(HREmployee.branch_id == branch_id).all()
+        return {emp_id} | {r[0] for r in branch_emps}
+
+    return {emp_id}
+
+

@@ -107,6 +107,8 @@ const Approvals = safeLazy(() => import('./pages/hr/Approvals'));
 const LeaveLedger = safeLazy(() => import('./pages/hr/LeaveLedger'));
 const Payroll = safeLazy(() => import('./pages/hr/Payroll'));
 const HRConfigurations = safeLazy(() => import('./pages/hr/HRConfigurations'));
+const LeaveAssistant = safeLazy(() => import('./pages/hr/LeaveAssistant'));
+const LeaveAssistantPanel = safeLazy(() => import('./components/LeaveAssistantPanel'));
 const TaskList = safeLazy(() => import('./pages/tasks/TaskList'));
 const FinanceDashboard = safeLazy(() => import('./pages/finance/FinanceDashboard'));
 const FinanceTransactions = safeLazy(() => import('./pages/finance/FinanceTransactions'));
@@ -133,9 +135,17 @@ const PrivateRoute = ({ children }) => {
   return user ? children : <Navigate to="/login" replace />;
 };
 
+const StandaloneAssistantHome = () => {
+  const { logout } = useAuth();
+  return <LeaveAssistantPanel isFullscreen standaloneApp onLogout={logout} />;
+};
+
+const isStandaloneAssistant = import.meta.env.VITE_STANDALONE_ASSISTANT === 'true';
+
 export default function App() {
   // Pre-fetch key page chunks in the background during idle time to make menu navigation instant
   useEffect(() => {
+    if (isStandaloneAssistant) return;
     const timer = setTimeout(() => {
       [
         Dashboard, Leads, ServiceList, InstallationList,
@@ -158,7 +168,10 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/login/2fa" element={<TwoFactorChallenge />} />
 
-              {/* Persistent App Shell for All Authenticated Routes */}
+              {isStandaloneAssistant ? (
+                <Route path="*" element={<PrivateRoute><StandaloneAssistantHome /></PrivateRoute>} />
+              ) : (
+              /* Persistent App Shell for All Authenticated Routes */
               <Route element={<PrivateRoute><LayoutShell /></PrivateRoute>}>
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/crm" element={<Leads />} />
@@ -189,6 +202,7 @@ export default function App() {
                 <Route path="/hr/leave-ledger" element={<LeaveLedger />} />
                 <Route path="/hr/payroll" element={<Payroll />} />
                 <Route path="/hr/configurations" element={<HRConfigurations />} />
+                <Route path="/hr/leave-assistant" element={<LeaveAssistant />} />
                 <Route path="/bank/dashboard" element={<FinanceDashboard />} />
                 <Route path="/tasks" element={<TaskList />} />
                 {/* Finance Module */}
@@ -210,6 +224,7 @@ export default function App() {
                 <Route path="/expenses/config" element={<ExpenseConfigurations />} />
                 <Route path="/expenses/advance/:id/settlement" element={<ExpenseSettlement />} />
               </Route>
+              )}
             </Routes>
           </Suspense>
         </AuthProvider>

@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { LayoutDashboard, Users, Wrench, Settings, LogOut, ClipboardList, Package, ShieldCheck, HeartPulse, Database, UserSquare, Clock, FileText, CheckSquare, DollarSign, SlidersHorizontal, ChevronDown, ChevronRight, Mail, CheckSquare2, X, Landmark, TrendingUp, Upload, Calendar, BarChart3, FileBarChart2, Cog, Receipt, Menu, BookOpen, Calculator } from 'lucide-react';
+import { LayoutDashboard, Users, Wrench, Settings, LogOut, ClipboardList, Package, ShieldCheck, HeartPulse, Database, UserSquare, Clock, FileText, CheckSquare, DollarSign, SlidersHorizontal, ChevronDown, ChevronRight, Mail, CheckSquare2, X, Landmark, TrendingUp, Upload, Calendar, BarChart3, FileBarChart2, Cog, Receipt, Menu, BookOpen, Calculator, Bot } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import TwoFactorSetup from './TwoFactorSetup';
 
@@ -18,6 +18,7 @@ const hrSubItems = [
   {to:'/hr/employees',label:'Employee Master',icon:UserSquare},
   {to:'/hr/attendance',label:'Attendance',icon:Clock},
   {to:'/hr/requests',label:'Requests',icon:FileText},
+  {to:'/hr/leave-assistant',label:'Leave Assistant',icon:Bot},
   {to:'/hr/approvals',label:'Approvals',icon:CheckSquare},
   {to:'/hr/leave-ledger',label:'Leave Ledger',icon:BookOpen},
   {to:'/hr/payroll',label:'Payroll',icon:DollarSign},
@@ -54,6 +55,9 @@ function HRModule({ isActive, handleNav, isExpanded, onToggle, compact }) {
         }
         return !!menuPerm.read;
       }
+      if (i.to === '/hr/leave-assistant') {
+        return !!modPerm.menus?.['/hr/requests']?.read;
+      }
       return false;
     }
 
@@ -61,7 +65,7 @@ function HRModule({ isActive, handleNav, isExpanded, onToggle, compact }) {
     const p = user?.module_permissions?.hr || {};
     const isHRAdmin = p.can_edit || p.can_delete;
 
-    if (i.to === '/hr/attendance' || i.to === '/hr/requests' || i.to === '/hr/leave-ledger') {
+    if (i.to === '/hr/attendance' || i.to === '/hr/requests' || i.to === '/hr/leave-ledger' || i.to === '/hr/leave-assistant') {
       return !!isHRAdmin || !!p.can_read;
     }
     if (i.to === '/hr/employees' || i.to === '/hr/payroll') {

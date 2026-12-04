@@ -4,13 +4,14 @@ from app.database import engine, Base
 from fastapi.staticfiles import StaticFiles
 import os
 from app.routers import auth, users, branches, departments, roles, modules, crm, installation, installationlayout, service, studio, dashboard, audit, warranty, crm_layout, forms, konwertcare, issue_matrix, admin, admin_settings, tasks
-from app.routers import hr_employees, hr_shifts, hr_holidays, hr_leave, hr_onduty, hr_attendance, hr_biometric, hr_reports, hr_payroll, hr_notifications, hr_salary_templates, hr_salary_components, hr_config, hr_push_subscriptions, hr_lop_rules, hr_leave_ledger, hr_permission
+from app.routers import hr_employees, hr_shifts, hr_holidays, hr_leave, hr_onduty, hr_attendance, hr_biometric, hr_reports, hr_payroll, hr_notifications, hr_salary_templates, hr_salary_components, hr_config, hr_push_subscriptions, hr_lop_rules, hr_leave_ledger, hr_permission, hr_leave_assistant
 from app.routers import bank
 from app.routers import finance
 from app.routers import expenses
 from app.routers import notifications
 from app.routers import public_approvals
 from app.hr_models import *  # register HR models with Base
+from app.leave_assistant_models import *  # register Leave Assistant models with Base
 from app.bank_models import *  # register Bank models with Base
 from app.expense_models import *  # register Expense models with Base
 from app.hr_scheduler import start_scheduler
@@ -251,6 +252,7 @@ app.include_router(hr_push_subscriptions.router, prefix="/api/hr/push-subscripti
 app.include_router(hr_config.router, prefix="/api/hr/config", tags=["HR-Config"])
 app.include_router(hr_lop_rules.router, prefix="/api/hr/lop-rules", tags=["HR-LOP-Rules"])
 app.include_router(hr_leave_ledger.router, prefix="/api/hr/ledger", tags=["HR-Leave-Ledger"])
+app.include_router(hr_leave_assistant.router, prefix="/api/hr/leave-assistant", tags=["HR-Leave-Assistant"])
 app.include_router(bank.router, prefix="/api/bank", tags=["Bank"])
 app.include_router(finance.router, prefix="/api/finance", tags=["Finance"])
 app.include_router(expenses.router, prefix="/api/expenses", tags=["Expenses"])

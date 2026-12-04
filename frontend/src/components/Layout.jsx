@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { Menu } from 'lucide-react';
 import PunchButton from './PunchButton';
 import NotificationDropdown from './NotificationDropdown';
+import LeaveAssistantWidget from './LeaveAssistantWidget';
 import { Outlet, useLocation } from 'react-router-dom';
 import { autoEnablePushNotifications } from '../utils/pushNotifications';
 
@@ -62,6 +63,7 @@ export function LayoutShell() {
             </Suspense>
           </div>
         </div>
+        <LeaveAssistantWidget />
       </div>
     </LayoutContext.Provider>
   );

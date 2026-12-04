@@ -166,10 +166,74 @@ def start_scheduler():
             print("[Scheduler] Biometric sync job scheduled")
         else:
             print("[Scheduler] Biometric sync job is DISABLED via environment variable")
-            
+
+        scheduler.add_job(scheduled_ten_day_regularization, 'cron', hour=9, minute=30, id='ten_day_regularization')
+        scheduler.add_job(scheduled_month_end_draft_payroll, 'cron', hour=19, minute=0, id='month_end_draft_payroll')
+
         scheduler.start()
         print("[Scheduler] HR background jobs started")
         return scheduler
     except Exception as e:
         print(f"[Scheduler] Failed to start: {e}")
         return None
+
+
+def scheduled_ten_day_regularization():
+    """Run 10-day absent regularization scan when enabled and today matches configured scan days."""
+    import calendar
+    from datetime import date
+    from app.routers.hr_config import get_hr_config
+    from app.services.regularization_service import run_10day_absent_scan
+
+    db = SessionLocal()
+    try:
+        if not get_hr_config(db, "ten_day_regularization_enabled", False):
+            return
+        today = date.today()
+        _, last_day = calendar.monthrange(today.year, today.month)
+        scan_days = get_hr_config(db, "regularization_scan_days", ["10", "20", "EOM-2"]) or []
+        targets = set()
+        for item in scan_days:
+            s = str(item).strip().upper()
+            if s.startswith("EOM-"):
+                try:
+                    targets.add(max(1, last_day - int(s.split("-")[1])))
+                except Exception:
+                    pass
+            elif s == "EOM":
+                targets.add(last_day)
+            else:
+                try:
+                    targets.add(int(s))
+                except Exception:
+                    pass
+        if today.day in targets:
+            res = run_10day_absent_scan(db, as_of_date=today)
+            print(f"[10DayRegularization] Scan complete: {res['nudges_created']} nudges created")
+    except Exception as e:
+        print(f"[10DayRegularization] Error: {e}")
+    finally:
+        db.close()
+
+
+def scheduled_month_end_draft_payroll():
+    """Run month-end attendance recompute + Draft payroll + HR email on the last day of the month."""
+    import calendar
+    from datetime import date
+    from app.routers.hr_config import get_hr_config
+    from app.services.regularization_service import run_month_end_payroll_pipeline
+
+    db = SessionLocal()
+    try:
+        if not get_hr_config(db, "auto_month_end_draft_payroll", False):
+            return
+        today = date.today()
+        _, last_day = calendar.monthrange(today.year, today.month)
+        if today.day != last_day:
+            return
+        res = run_month_end_payroll_pipeline(db, today.month, today.year, send_hr_email=True)
+        print(f"[MonthEndPayroll] Draft payroll computed for {res['draft_count']} employees; email={res['email_status']}")
+    except Exception as e:
+        print(f"[MonthEndPayroll] Error: {e}")
+    finally:
+        db.close()
