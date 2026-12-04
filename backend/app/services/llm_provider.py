@@ -128,18 +128,25 @@ def _run_gemini(
             if not fcalls:
                 return LLMResponse(text=(resp.text or "").strip(), tool_calls_used=used_tools)
 
-            # Append model turn with function calls
-            model_parts = []
-            for fc in fcalls:
-                model_parts.append(types.Part.from_function_call(name=fc.name, args=dict(fc.args or {})))
-            contents.append(types.Content(role="model", parts=model_parts))
+            # Append the exact model candidate content to preserve Gemini 2.5 thought_signature
+            if getattr(resp, "candidates", None):
+                contents.append(resp.candidates[0].content)
+            else:
+                model_parts = [
+                    types.Part.from_function_call(name=fc.name, args=dict(fc.args or {}))
+                    for fc in fcalls
+                ]
+                contents.append(types.Content(role="model", parts=model_parts))
 
-            # Execute tools and append responses
+            # Execute tools and append JSON-safe responses
             fn_parts = []
             for fc in fcalls:
                 used_tools.append(fc.name)
-                result = tool_executor(fc.name, dict(fc.args or {}))
-                fn_parts.append(types.Part.from_function_response(name=fc.name, response={"result": result}))
+                raw_result = tool_executor(fc.name, dict(fc.args or {}))
+                safe_result = json.loads(json.dumps(raw_result, default=str))
+                fn_parts.append(
+                    types.Part.from_function_response(name=fc.name, response={"result": safe_result})
+                )
             contents.append(types.Content(role="user", parts=fn_parts))
 
         return LLMResponse(
@@ -149,6 +156,7 @@ def _run_gemini(
     except LLMUnavailableError:
         raise
     except Exception as exc:
+        print(f"[LLMProvider] Gemini error: {exc}")
         raise LLMUnavailableError(f"Gemini request failed: {exc}") from exc
 
 
