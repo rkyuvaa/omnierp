@@ -427,6 +427,13 @@ def handle_chat(
 
     provider_name = get_hr_config(db, "llm_provider", None)
     model_name = get_hr_config(db, "llm_model", None)
+    effective_provider = (provider_name or "gemini").lower()
+    cfg_api_key = (
+        get_hr_config(db, "gemini_api_key", None)
+        if effective_provider == "gemini"
+        else get_hr_config(db, "llm_api_key", None)
+    )
+    cfg_base_url = get_hr_config(db, "llm_base_url", None)
     system_prompt = _build_system_prompt(db, ctx, cfg)
 
     try:
@@ -438,6 +445,8 @@ def handle_chat(
             user_message=user_message,
             tool_specs=tool_specs,
             tool_executor=tool_executor,
+            api_key=cfg_api_key or None,
+            base_url=cfg_base_url or None,
         )
         reply_text = llm_resp.text or "Please review the details below."
     except LLMUnavailableError as exc:

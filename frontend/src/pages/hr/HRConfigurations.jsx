@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import Layout from '../../components/Layout';
 import toast from 'react-hot-toast';
-import { Settings, Clock, Calendar, Gift, Wifi, X, Plus, Trash2, RefreshCw, Upload, FileText, Download, GitBranch, Zap, Send, Globe } from 'lucide-react';
+import { Settings, Clock, Calendar, Gift, Wifi, X, Plus, Trash2, RefreshCw, Upload, FileText, Download, GitBranch, Zap, Send, Globe, Bot } from 'lucide-react';
+import LeaveAssistantAdmin from '../../components/LeaveAssistantAdmin';
 
 const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
@@ -380,6 +381,7 @@ export default function HRConfigurations() {
           <button style={tabStyle(tab === 'comp_off')} onClick={() => setTab('comp_off')}><Zap size={14} /> Comp-Off</button>
           <button style={tabStyle(tab === 'custom_notifications')} onClick={() => setTab('custom_notifications')}><Send size={14} /> Custom Messages</button>
           <button style={tabStyle(tab === 'app_sync')} onClick={() => setTab('app_sync')}><Globe size={14} /> App Sync</button>
+          <button style={tabStyle(tab === 'leave_assistant')} onClick={() => setTab('leave_assistant')}><Bot size={14} /> Leave AI & Policies</button>
         </div>
 
         {/* SHIFTS */}
@@ -1594,6 +1596,13 @@ export default function HRConfigurations() {
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* LEAVE AI & POLICIES */}
+        {tab === 'leave_assistant' && (
+          <div style={{ padding: '4px 0' }}>
+            <LeaveAssistantAdmin />
           </div>
         )}
       </div>

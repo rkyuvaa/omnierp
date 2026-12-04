@@ -80,6 +80,9 @@ class AdminSettingsPayload(BaseModel):
     hr_contact_note: Optional[str] = None
     llm_provider: Optional[str] = None
     llm_model: Optional[str] = None
+    gemini_api_key: Optional[str] = None
+    llm_api_key: Optional[str] = None
+    llm_base_url: Optional[str] = None
 
 
 class SandboxPromptRequest(BaseModel):
@@ -414,6 +417,9 @@ def get_admin_settings(
         ),
         "llm_provider": get_hr_config(db, "llm_provider", "gemini"),
         "llm_model": get_hr_config(db, "llm_model", "gemini-2.5-flash"),
+        "llm_base_url": get_hr_config(db, "llm_base_url", ""),
+        "has_gemini_api_key": bool(get_hr_config(db, "gemini_api_key", "")),
+        "has_llm_api_key": bool(get_hr_config(db, "llm_api_key", "")),
     }
 
 
@@ -424,7 +430,11 @@ def save_admin_settings(
     ctx: HRAccessContext = Depends(get_hr_access_context),
 ):
     _require_hr_admin(ctx)
-    for k, v in payload.model_dump(exclude_none=True).items():
+    data = payload.model_dump(exclude_none=True)
+    for secret_key in ("gemini_api_key", "llm_api_key"):
+        if secret_key in data and not str(data[secret_key]).strip():
+            data.pop(secret_key)
+    for k, v in data.items():
         set_hr_config(db, k, v)
     return {"message": "Leave Assistant settings saved."}
 
