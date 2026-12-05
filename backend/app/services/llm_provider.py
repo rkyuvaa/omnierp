@@ -104,41 +104,32 @@ def _run_gemini(
 
     try:
         client = genai.Client(api_key=api_key)
-        contents = []
+        chat_history = []
         for msg in history[-10:]:
             role = "user" if msg["role"] == "user" else "model"
-            contents.append(types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])]))
-        contents.append(types.Content(role="user", parts=[types.Part.from_text(text=user_message)]))
+            chat_history.append(types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])]))
 
         gemini_tools = _to_gemini_tools(tool_specs) if tool_specs else None
-        config = types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            tools=gemini_tools,
-            temperature=0.2,
-        )
+        config_kwargs: Dict[str, Any] = {
+            "system_instruction": system_prompt,
+            "tools": gemini_tools,
+            "temperature": 0.2,
+        }
+        if "2.5-flash" in model_name.lower() and hasattr(types, "ThinkingConfig"):
+            config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+
+        config = types.GenerateContentConfig(**config_kwargs)
+        chat = client.chats.create(model=model_name, config=config, history=chat_history)
 
         used_tools: List[str] = []
+        next_input: Any = user_message
         for _ in range(max_rounds):
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=config,
-            )
+            resp = chat.send_message(next_input)
             fcalls = getattr(resp, "function_calls", None) or []
             if not fcalls:
                 return LLMResponse(text=(resp.text or "").strip(), tool_calls_used=used_tools)
 
-            # Append the exact model candidate content to preserve Gemini 2.5 thought_signature
-            if getattr(resp, "candidates", None):
-                contents.append(resp.candidates[0].content)
-            else:
-                model_parts = [
-                    types.Part.from_function_call(name=fc.name, args=dict(fc.args or {}))
-                    for fc in fcalls
-                ]
-                contents.append(types.Content(role="model", parts=model_parts))
-
-            # Execute tools and append JSON-safe responses
+            # Execute tools and send JSON-safe function responses back via chat
             fn_parts = []
             for fc in fcalls:
                 used_tools.append(fc.name)
@@ -151,7 +142,7 @@ def _run_gemini(
                 fn_parts.append(
                     types.Part.from_function_response(name=fc.name, response={"result": safe_result})
                 )
-            contents.append(types.Content(role="user", parts=fn_parts))
+            next_input = fn_parts
 
         return LLMResponse(
             text="I gathered the details, please review the summary below or ask a follow-up.",
