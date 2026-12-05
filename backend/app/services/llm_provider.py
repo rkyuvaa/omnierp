@@ -142,7 +142,11 @@ def _run_gemini(
             fn_parts = []
             for fc in fcalls:
                 used_tools.append(fc.name)
-                raw_result = tool_executor(fc.name, dict(fc.args or {}))
+                try:
+                    raw_result = tool_executor(fc.name, dict(fc.args or {}))
+                except Exception as tool_exc:
+                    print(f"[LLMProvider] Tool '{fc.name}' error: {tool_exc}")
+                    raw_result = {"error": f"Tool execution error: {tool_exc}"}
                 safe_result = json.loads(json.dumps(raw_result, default=str))
                 fn_parts.append(
                     types.Part.from_function_response(name=fc.name, response={"result": safe_result})

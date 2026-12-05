@@ -336,6 +336,7 @@ export default function LeaveAssistantAdmin({ onSettingsSaved = null }) {
                 <th style={{ padding: 6 }}>Policy</th>
                 <th style={{ padding: 6 }}>Status</th>
                 <th style={{ padding: 6 }}>Req ID</th>
+                <th style={{ padding: 6 }}>Error / Details</th>
               </tr>
             </thead>
             <tbody>
@@ -347,6 +348,7 @@ export default function LeaveAssistantAdmin({ onSettingsSaved = null }) {
                   <td style={{ padding: 6 }}>{a.policy_version || '-'}</td>
                   <td style={{ padding: 6 }}>{a.confirmation_status || '-'}</td>
                   <td style={{ padding: 6 }}>{a.leave_request_id || a.onduty_request_id || '-'}</td>
+                  <td style={{ padding: 6, color: a.error_detail ? '#dc2626' : 'var(--text2)', maxWidth: 260, wordBreak: 'break-word' }}>{a.error_detail || '-'}</td>
                 </tr>
               ))}
             </tbody>

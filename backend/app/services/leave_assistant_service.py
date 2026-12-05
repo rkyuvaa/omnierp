@@ -454,6 +454,8 @@ def handle_chat(
             "I cannot reach the AI service right now to process your message, "
             f"so no changes were made. {cfg['hr_contact_note']} ({cfg['hr_contact_email']})"
         )
+        if ctx.is_hr_admin or is_sandbox:
+            reply_text += f"\n\n[Admin Diagnostic: {exc}]"
         if not is_sandbox:
             db.add(
                 HRLeaveAssistantAudit(
