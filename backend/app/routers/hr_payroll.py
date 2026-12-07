@@ -1500,53 +1500,104 @@ def bulk_email_payslips(data: BulkSendPayslipsSchema, db: Session = Depends(get_
     failed = 0
     errors = []
 
-    from app.utils.email_service import send_template_email
+    from app.utils.email_service import (
+        send_template_email, get_smtp_config, _connect_smtp, _format_smtp_error
+    )
+    from app.models import EmailTemplate
 
-    for rid in data.record_ids:
-        record = db.query(HRPayrollRecord).filter(HRPayrollRecord.id == rid).first()
-        if not record:
-            failed += 1
-            errors.append(f"Record #{rid}: Not found")
-            continue
-
-        employee = record.employee
-        if not employee:
-            failed += 1
-            errors.append(f"Record #{rid}: Employee not found")
-            continue
-
-        if not employee.email or "@" not in employee.email:
-            failed += 1
-            errors.append(f"{employee.name} ({employee.employee_id}): Missing email address")
-            continue
-
+    smtp_config = get_smtp_config(db)
+    template = db.query(EmailTemplate).filter(EmailTemplate.name == "payslip_notification").first()
+    if not template:
         try:
-            pdf_bytes = _generate_payslip_pdf_bytes(record, db)
-            if not pdf_bytes:
+            from app.routers.admin_settings import seed_email_templates
+            seed_email_templates(db)
+            template = db.query(EmailTemplate).filter(EmailTemplate.name == "payslip_notification").first()
+        except Exception:
+            pass
+
+    server = None
+    try:
+        try:
+            server = _connect_smtp(smtp_config)
+        except Exception as conn_err:
+            raise HTTPException(400, f"SMTP connection failed: {_format_smtp_error(conn_err, smtp_config)}")
+
+        for rid in data.record_ids:
+            record = db.query(HRPayrollRecord).filter(HRPayrollRecord.id == rid).first()
+            if not record:
                 failed += 1
-                errors.append(f"{employee.name} ({employee.employee_id}): PDF generation failed")
+                errors.append(f"Record #{rid}: Not found")
                 continue
 
-            variables = {
-                "employee_name": employee.name,
-                "month": MONTH_NAMES[record.month],
-                "year": str(record.year),
-                "net_salary": f"{record.net_salary:,.2f}"
-            }
-            
-            filename = f"Payslip_{employee.employee_id}_{MONTH_NAMES[record.month]}_{record.year}.pdf"
-            send_template_email(
-                db=db,
-                to_email=employee.email,
-                template_name="payslip_notification",
-                variables=variables,
-                attachment_bytes=pdf_bytes,
-                attachment_filename=filename
-            )
-            sent += 1
-        except Exception as e:
-            failed += 1
-            errors.append(f"{employee.name} ({employee.employee_id}): {str(e)}")
+            employee = record.employee
+            if not employee:
+                failed += 1
+                errors.append(f"Record #{rid}: Employee not found")
+                continue
+
+            if not employee.email or "@" not in employee.email:
+                failed += 1
+                errors.append(f"{employee.name} ({employee.employee_id}): Missing email address")
+                continue
+
+            try:
+                pdf_bytes = _generate_payslip_pdf_bytes(record, db)
+                if not pdf_bytes:
+                    failed += 1
+                    errors.append(f"{employee.name} ({employee.employee_id}): PDF generation failed")
+                    continue
+
+                variables = {
+                    "employee_name": employee.name,
+                    "month": MONTH_NAMES[record.month],
+                    "year": str(record.year),
+                    "net_salary": f"{record.net_salary:,.2f}"
+                }
+
+                filename = f"Payslip_{employee.employee_id}_{MONTH_NAMES[record.month]}_{record.year}.pdf"
+                try:
+                    send_template_email(
+                        db=db,
+                        to_email=employee.email,
+                        template_name="payslip_notification",
+                        variables=variables,
+                        attachment_bytes=pdf_bytes,
+                        attachment_filename=filename,
+                        explicit_config=smtp_config,
+                        server=server,
+                        template=template
+                    )
+                except Exception as send_err:
+                    # Reconnect once if the SMTP server dropped the persistent connection
+                    if "disconnected" in str(send_err).lower() or "connection" in str(send_err).lower():
+                        try:
+                            server.quit()
+                        except Exception:
+                            pass
+                        server = _connect_smtp(smtp_config)
+                        send_template_email(
+                            db=db,
+                            to_email=employee.email,
+                            template_name="payslip_notification",
+                            variables=variables,
+                            attachment_bytes=pdf_bytes,
+                            attachment_filename=filename,
+                            explicit_config=smtp_config,
+                            server=server,
+                            template=template
+                        )
+                    else:
+                        raise send_err
+                sent += 1
+            except Exception as e:
+                failed += 1
+                errors.append(f"{employee.name} ({employee.employee_id}): {str(e)}")
+    finally:
+        if server is not None:
+            try:
+                server.quit()
+            except Exception:
+                pass
 
     return {"sent": sent, "failed": failed, "errors": errors}
 

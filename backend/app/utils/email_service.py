@@ -55,6 +55,47 @@ def get_smtp_config(db: Session) -> dict:
     return config
 
 
+def _connect_smtp(config: dict):
+    """Establish and authenticate an SMTP connection using the given config."""
+    import ssl
+    if config["use_ssl"]:
+        try:
+            context = ssl.create_default_context()
+            server = smtplib.SMTP_SSL(config["host"], config["port"], context=context, timeout=15)
+        except Exception as ssl_err:
+            logger.warning(f"Secure SSL context failed, trying unverified context: {ssl_err}")
+            context = ssl._create_unverified_context()
+            server = smtplib.SMTP_SSL(config["host"], config["port"], context=context, timeout=15)
+    else:
+        server = smtplib.SMTP(config["host"], config["port"], timeout=15)
+        server.ehlo()
+        if config["use_tls"]:
+            try:
+                context = ssl.create_default_context()
+                server.starttls(context=context)
+            except Exception as tls_err:
+                logger.warning(f"Secure STARTTLS context failed, trying unverified context: {tls_err}")
+                context = ssl._create_unverified_context()
+                server.starttls(context=context)
+            server.ehlo()
+
+    if config["username"] and config["password"]:
+        server.login(config["username"], config["password"])
+    return server
+
+
+def _format_smtp_error(e: Exception, config: dict) -> Exception:
+    """Map raw SMTP exceptions to descriptive user-facing errors."""
+    err_msg = str(e)
+    if "Authentication failed" in err_msg or "Username and Password not accepted" in err_msg or "authentication failed" in err_msg.lower() or "authentication unsuccessful" in err_msg.lower():
+        return Exception("Invalid SMTP username or password.")
+    elif "timed out" in err_msg or "timeout" in err_msg.lower():
+        return Exception(f"Connection timed out. Check host '{config['host']}' and port {config['port']}.")
+    elif "Connection refused" in err_msg or "connection refused" in err_msg.lower():
+        return Exception(f"Connection refused. Port {config['port']} might be blocked on host '{config['host']}'.")
+    return Exception(f"{type(e).__name__}: {err_msg}")
+
+
 def send_email(
     db: Session,
     to_email: str,
@@ -63,10 +104,12 @@ def send_email(
     attachment_bytes: bytes = None,
     attachment_filename: str = None,
     explicit_config: dict = None,
-    cc_emails: list = None
+    cc_emails: list = None,
+    server=None
 ):
     """
     Send an email with optional attachment using SMTP configurations.
+    If an active `server` connection is provided, it is reused and left open.
     """
     if not to_email or "@" not in to_email:
         logger.error(f"Invalid recipient email address: {to_email}")
@@ -116,50 +159,20 @@ def send_email(
     else:
         msg.attach(part_html)
 
-    # Establish SMTP connection
-    import ssl
+    own_connection = server is None
     try:
-        if config["use_ssl"]:
-            try:
-                context = ssl.create_default_context()
-                server = smtplib.SMTP_SSL(config["host"], config["port"], context=context, timeout=15)
-            except Exception as ssl_err:
-                logger.warning(f"Secure SSL context failed, trying unverified context: {ssl_err}")
-                context = ssl._create_unverified_context()
-                server = smtplib.SMTP_SSL(config["host"], config["port"], context=context, timeout=15)
-        else:
-            server = smtplib.SMTP(config["host"], config["port"], timeout=15)
-            server.ehlo()
-            if config["use_tls"]:
-                try:
-                    context = ssl.create_default_context()
-                    server.starttls(context=context)
-                except Exception as tls_err:
-                    logger.warning(f"Secure STARTTLS context failed, trying unverified context: {tls_err}")
-                    context = ssl._create_unverified_context()
-                    server.starttls(context=context)
-                server.ehlo()
-        
-        # Authenticate if credentials are provided
-        if config["username"] and config["password"]:
-            server.login(config["username"], config["password"])
-            
+        if own_connection:
+            server = _connect_smtp(config)
+
         envelope_recipients = [to_email] + [c for c in cc_list if c.lower() != to_email.lower()]
         server.sendmail(config["sender_email"], envelope_recipients, msg.as_string())
-        server.quit()
+        if own_connection:
+            server.quit()
         logger.info(f"Email successfully sent to {to_email} (CC: {cc_list}): {subject}")
         return True
     except Exception as e:
         logger.error(f"Failed to send email to {to_email}: {str(e)}")
-        # Provide clean, descriptive error messages
-        err_msg = str(e)
-        if "Authentication failed" in err_msg or "Username and Password not accepted" in err_msg or "authentication failed" in err_msg.lower() or "authentication unsuccessful" in err_msg.lower():
-            raise Exception("Invalid SMTP username or password.")
-        elif "timed out" in err_msg or "timeout" in err_msg.lower():
-            raise Exception(f"Connection timed out. Check host '{config['host']}' and port {config['port']}.")
-        elif "Connection refused" in err_msg or "connection refused" in err_msg.lower():
-            raise Exception(f"Connection refused. Port {config['port']} might be blocked on host '{config['host']}'.")
-        raise Exception(f"{type(e).__name__}: {err_msg}")
+        raise _format_smtp_error(e, config)
 
 
 def send_template_email(
@@ -168,19 +181,23 @@ def send_template_email(
     template_name: str,
     variables: dict,
     attachment_bytes: bytes = None,
-    attachment_filename: str = None
+    attachment_filename: str = None,
+    explicit_config: dict = None,
+    server=None,
+    template=None
 ):
     """
     Fetch an email template from the database, interpolate it with variables, and dispatch.
     """
-    template = db.query(EmailTemplate).filter(EmailTemplate.name == template_name).first()
-    if not template:
-        try:
-            from app.routers.admin_settings import seed_email_templates
-            seed_email_templates(db)
-            template = db.query(EmailTemplate).filter(EmailTemplate.name == template_name).first()
-        except Exception as seed_err:
-            logger.warning(f"Could not auto-seed email templates: {seed_err}")
+    if template is None:
+        template = db.query(EmailTemplate).filter(EmailTemplate.name == template_name).first()
+        if not template:
+            try:
+                from app.routers.admin_settings import seed_email_templates
+                seed_email_templates(db)
+                template = db.query(EmailTemplate).filter(EmailTemplate.name == template_name).first()
+            except Exception as seed_err:
+                logger.warning(f"Could not auto-seed email templates: {seed_err}")
 
     if template:
         # Safe placeholder replacement using format dictionary
@@ -208,5 +225,7 @@ def send_template_email(
         subject=subject,
         body_html=body_html,
         attachment_bytes=attachment_bytes,
-        attachment_filename=attachment_filename
+        attachment_filename=attachment_filename,
+        explicit_config=explicit_config,
+        server=server
     )

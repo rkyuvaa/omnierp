@@ -241,24 +241,38 @@ export default function Payroll() {
     
     const recordIds = records.filter(r => selected.includes(r.employee_id)).map(r => r.id);
     setEmailingBulk(true);
-    const toastId = toast.loading(`Bulk sending ${count} payslips...`);
+    const BATCH_SIZE = 5;
+    let totalSent = 0;
+    let totalFailed = 0;
+    const allErrors = [];
+    const toastId = toast.loading(`Bulk sending payslips (0/${recordIds.length})...`);
     try {
-      const res = await api.post('/hr/payroll/bulk-send-payslips', { record_ids: recordIds });
-      const { sent, failed, errors } = res.data;
+      for (let i = 0; i < recordIds.length; i += BATCH_SIZE) {
+        const chunk = recordIds.slice(i, i + BATCH_SIZE);
+        const res = await api.post('/hr/payroll/bulk-send-payslips', { record_ids: chunk }, { timeout: 60000 });
+        totalSent += res.data?.sent || 0;
+        totalFailed += res.data?.failed || 0;
+        if (Array.isArray(res.data?.errors)) {
+          allErrors.push(...res.data.errors);
+        }
+        const processed = Math.min(i + chunk.length, recordIds.length);
+        toast.loading(`Bulk sending payslips (${processed}/${recordIds.length})...`, { id: toastId });
+      }
       
-      if (failed === 0) {
-        toast.success(`Successfully sent ${sent} payslip emails!`, { id: toastId });
+      if (totalFailed === 0) {
+        toast.success(`Successfully sent ${totalSent} payslip emails!`, { id: toastId });
       } else {
-        toast.success(`Sent: ${sent}, Failed: ${failed}`, { id: toastId });
-        if (errors && errors.length > 0) {
-          console.error('Bulk email errors:', errors);
-          toast.error(`Errors: ${errors.slice(0, 3).join(', ')}${errors.length > 3 ? '...' : ''}`, { duration: 6000 });
+        toast.success(`Sent: ${totalSent}, Failed: ${totalFailed}`, { id: toastId });
+        if (allErrors.length > 0) {
+          console.error('Bulk email errors:', allErrors);
+          toast.error(`Errors: ${allErrors.slice(0, 3).join(', ')}${allErrors.length > 3 ? '...' : ''}`, { duration: 6000 });
         }
       }
       setSelected([]);
     } catch (err) {
-      const errMsg = err.response?.data?.detail || 'Failed to bulk send emails';
-      toast.error(errMsg, { id: toastId });
+      const errMsg = err.response?.data?.detail || err.message || 'Failed to bulk send emails';
+      const partialNote = totalSent > 0 ? ` (${totalSent} sent before error)` : '';
+      toast.error(`${errMsg}${partialNote}`, { id: toastId });
     } finally {
       setEmailingBulk(false);
     }
