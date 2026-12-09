@@ -19,7 +19,10 @@ export function AuthProvider({ children }) {
       Object.keys(modAllocations).forEach(mod => {
         const roleId = modAllocations[mod];
         const rDetails = rolesList.find(r => r.id === roleId);
-        if (rDetails) permissionsMap[mod] = rDetails.permissions || {};
+        if (rDetails) {
+          const p = rDetails.permissions || {};
+          permissionsMap[mod] = p.modules?.[mod] ? { ...p, ...p.modules[mod] } : p;
+        }
       });
     } catch (e) { console.error("Failed to map module roles", e); }
     return { ...userData, module_permissions: permissionsMap }; 
