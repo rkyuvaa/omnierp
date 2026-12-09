@@ -44,8 +44,8 @@ function HRModule({ isActive, handleNav, isExpanded, onToggle, compact }) {
     if (user?.is_superadmin) return true;
     const rolePerms = user?.role?.permissions || {};
     
-    // Check structured matrix permissions
-    const modPerm = rolePerms.modules?.hr;
+    // Check structured matrix permissions (module-specific role first, then global role)
+    const modPerm = user?.module_permissions?.hr?.menus ? user.module_permissions.hr : rolePerms.modules?.hr;
     if (modPerm) {
       if (modPerm.enabled === false) return false;
       const menuPerm = modPerm.menus?.[i.to];
