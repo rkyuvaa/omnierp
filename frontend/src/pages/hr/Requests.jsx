@@ -72,18 +72,19 @@ export default function Requests() {
   const [permStatusLoading, setPermStatusLoading] = useState(false);
 
   const { user } = useAuth();
+  const isHrAdmin = Boolean(user?.is_superadmin || user?.module_permissions?._super || user?.module_permissions?.hr?.can_edit || user?.module_permissions?.hr?.can_delete);
 
   useEffect(() => {
     api.get('/hr/employees/', { params: { is_active: true } })
       .then(r => {
         setEmployees(r.data || []);
-        if (user?.is_superadmin && r.data && r.data[0]) {
+        if (isHrAdmin && r.data && r.data[0]) {
           setSelectedEmp(r.data[0].id);
         }
       })
       .catch(e => console.error(e));
 
-    if (!user?.is_superadmin) {
+    if (!isHrAdmin) {
       setSelectedEmp(user?.employee_id || '');
     }
     // Filter out PERM from standard full/half day leaves
@@ -167,12 +168,12 @@ export default function Requests() {
 
   async function applyLeave() {
     const finalForm = { ...leaveForm };
-    if (!user?.is_superadmin && user?.employee_id) {
+    if (!isHrAdmin && user?.employee_id) {
       finalForm.employee_id = user.employee_id;
     }
     if (!finalForm.employee_id) {
       return toast.error(
-        user?.is_superadmin
+        isHrAdmin
           ? "Please select an employee."
           : "Your user account is not linked to an Employee record. Please contact your administrator."
       );
@@ -193,12 +194,12 @@ export default function Requests() {
 
   async function applyPermission() {
     const finalForm = { ...permForm };
-    if (!user?.is_superadmin && user?.employee_id) {
+    if (!isHrAdmin && user?.employee_id) {
       finalForm.employee_id = user.employee_id;
     }
     if (!finalForm.employee_id) {
       return toast.error(
-        user?.is_superadmin
+        isHrAdmin
           ? "Please select an employee."
           : "Your user account is not linked to an Employee record. Please contact your administrator."
       );
@@ -236,12 +237,12 @@ export default function Requests() {
 
   async function applyOD() {
     const finalForm = { ...odForm };
-    if (!user?.is_superadmin && user?.employee_id) {
+    if (!isHrAdmin && user?.employee_id) {
       finalForm.employee_id = user.employee_id;
     }
     if (!finalForm.employee_id) {
       return toast.error(
-        user?.is_superadmin
+        isHrAdmin
           ? "Please select an employee."
           : "Your user account is not linked to an Employee record. Please contact your administrator."
       );
@@ -296,7 +297,7 @@ export default function Requests() {
       <div style={{ padding: 0 }}>
         {/* Employee selector (for HR view) */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          {user?.is_superadmin && (
+          {isHrAdmin && (
             <select value={selectedEmp} onChange={e => setSelectedEmp(e.target.value)} style={{ ...inputStyle, width: 'auto', minWidth: 200, padding: '6px 10px' }}>
               {employees.map(e => <option key={e.id} value={e.id}>{e.name} ({e.employee_id})</option>)}
             </select>
@@ -349,7 +350,7 @@ export default function Requests() {
               style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, background: 'var(--bg2)', border: '1px solid var(--border)' }}>
               <PlusCircle size={14} /> Apply On-Duty
             </button>
-            {user?.is_superadmin && (
+            {isHrAdmin && (
               <button
                 className="btn"
                 disabled={exporting}
@@ -541,7 +542,7 @@ export default function Requests() {
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                       <div style={{ fontSize: 11, color: 'var(--text3)' }}>{req.reference}</div>
-                      {user?.is_superadmin && (req.status === 'approved' || req.status === 'auto_approved') && (
+                      {isHrAdmin && (req.status === 'approved' || req.status === 'auto_approved') && (
                         <button
                           onClick={async () => {
                             const remarks = window.prompt('Reason for revoking this On-Duty? (optional)', 'HR correction');
@@ -577,7 +578,7 @@ export default function Requests() {
               <button onClick={() => { setShowLeaveModal(false); setLeaveBalances([]); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text2)' }}><X size={18} /></button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {user?.is_superadmin && (
+              {isHrAdmin && (
                 <div>
                   <label style={labelStyle}>Employee</label>
                   <select value={leaveForm.employee_id || ''} onChange={e => { const eid = parseInt(e.target.value); setLeaveForm({ ...leaveForm, employee_id: eid }); fetchLeaveBalances(eid); }} style={inputStyle}>
@@ -742,7 +743,7 @@ export default function Requests() {
                 )}
               </div>
 
-              {user?.is_superadmin && (
+              {isHrAdmin && (
                 <div>
                   <label style={labelStyle}>Employee</label>
                   <select 
@@ -895,7 +896,7 @@ export default function Requests() {
               <button onClick={() => setShowODModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text2)' }}><X size={18} /></button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {user?.is_superadmin && (
+              {isHrAdmin && (
                 <div>
                   <label style={labelStyle}>Employee</label>
                   <select value={odForm.employee_id || ''} onChange={e => setODForm({ ...odForm, employee_id: parseInt(e.target.value) })} style={inputStyle}>
