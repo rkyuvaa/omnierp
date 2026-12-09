@@ -372,6 +372,31 @@ def reject_onduty(req_id: int, data: OnDutyAction, background_tasks: BackgroundT
     return {"message": res["message"]}
 
 
+@router.post("/{req_id}/revoke")
+def revoke_onduty(req_id: int, data: OnDutyAction, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Revoke an approved On-Duty request (HR Admin only)."""
+    from app.auth import is_hr_admin
+    if not is_hr_admin(current_user, db):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    req = db.query(HROnDutyRequest).filter(HROnDutyRequest.id == req_id).first()
+    if not req:
+        raise HTTPException(404, "Not found")
+    if req.status not in ("approved", "auto_approved"):
+        raise HTTPException(400, "Only approved On-Duty requests can be revoked")
+    req.status = "revoked"
+    if data.remarks:
+        req.approver_remarks = data.remarks
+    db.commit()
+    if req.employee and req.employee.user_id:
+        _notify(
+            db, req.employee.user_id,
+            "On-Duty Revoked",
+            f"Your On-Duty for {req.date} ({req.reference}) was revoked by Admin. Reason: {data.remarks or 'HR correction'}",
+            "onduty", req.id
+        )
+    return {"message": "On-Duty revoked"}
+
+
 @router.get("/export")
 def export_onduty_excel(
     employee_id: Optional[int] = None,

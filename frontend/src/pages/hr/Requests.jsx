@@ -12,6 +12,7 @@ const STATUS_BADGE = {
   auto_approved: { bg: '#dbeafe', color: '#2563eb', label: 'Auto-Approved' },
   rejected:      { bg: '#fee2e2', color: '#dc2626', label: 'Rejected' },
   cancelled:     { bg: '#f1f5f9', color: '#64748b', label: 'Cancelled' },
+  revoked:       { bg: '#ede9fe', color: '#7c3aed', label: 'Revoked' },
 };
 
 function calculateToTime(fromTimeStr, durationHoursStr) {
@@ -538,7 +539,27 @@ export default function Requests() {
                       <div style={{ color: 'var(--text2)', fontSize: 13 }}>{req.from_time} – {req.to_time} · {req.work_location}</div>
                       {req.purpose && <div style={{ color: 'var(--text3)', fontSize: 12, marginTop: 2 }}>Purpose: {req.purpose}</div>}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--text3)' }}>{req.reference}</div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                      <div style={{ fontSize: 11, color: 'var(--text3)' }}>{req.reference}</div>
+                      {user?.is_superadmin && (req.status === 'approved' || req.status === 'auto_approved') && (
+                        <button
+                          onClick={async () => {
+                            const remarks = window.prompt('Reason for revoking this On-Duty? (optional)', 'HR correction');
+                            if (remarks === null) return;
+                            try {
+                              await api.post(`/hr/onduty/${req.id}/revoke`, { remarks });
+                              toast.success('On-Duty revoked');
+                              fetchRequests();
+                            } catch (e) {
+                              toast.error(e.response?.data?.detail || 'Failed to revoke On-Duty');
+                            }
+                          }}
+                          style={{ fontSize: 11, background: '#ede9fe', color: '#7c3aed', border: '1px solid #ddd6fe', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontWeight: 600 }}
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ));
