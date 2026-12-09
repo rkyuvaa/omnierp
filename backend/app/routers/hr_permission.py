@@ -540,3 +540,81 @@ def _send_permission_email(req_id: int, to_manager: bool = False, origin: str = 
         print(f"⚠️ Failed to send permission email: {e}")
     finally:
         db.close()
+
+
+@router.get("/export")
+def export_permission_excel(
+    employee_id: Optional[int] = None,
+    status: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Export Permission requests to Excel (HR Admin only)."""
+    from app.auth import is_hr_admin
+    if not is_hr_admin(current_user, db):
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    import io
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from fastapi.responses import StreamingResponse
+
+    q = db.query(HRPermissionRequest)
+    if employee_id is not None:
+        q = q.filter(HRPermissionRequest.employee_id == employee_id)
+    if status and status != "all":
+        if status == "approved":
+            q = q.filter(HRPermissionRequest.status.in_(["approved", "auto_approved"]))
+        else:
+            q = q.filter(HRPermissionRequest.status == status)
+
+    reqs = q.order_by(HRPermissionRequest.created_at.desc()).all()
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Permission Requests"
+
+    headers = [
+        "Reference", "Employee", "Date", "Session", "From Time", "To Time",
+        "Duration (hrs)", "Purpose / Reason", "Status", "L1 Status", "L2 Status",
+        "Approver", "Approver Remarks", "Created At"
+    ]
+    ws.append(headers)
+    header_fill = PatternFill(start_color="166534", end_color="166534", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+
+    for r in reqs:
+        ws.append([
+            getattr(r, "reference", None) or "",
+            r.employee.name if r.employee else "",
+            str(r.date) if r.date else "",
+            r.session or "",
+            getattr(r, "from_time", None) or "",
+            getattr(r, "to_time", None) or "",
+            getattr(r, "duration_hours", None) or "",
+            r.reason or "",
+            r.status or "",
+            (getattr(r, "l1_status", None) or "").upper(),
+            (getattr(r, "l2_status", None) or "").upper(),
+            r.approver.name if r.approver else "",
+            r.approver_remarks or "",
+            r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else "",
+        ])
+
+    for col_idx in range(1, len(headers) + 1):
+        max_len = max((len(str(ws.cell(row=row_idx, column=col_idx).value or "")) for row_idx in range(1, ws.max_row + 1)), default=10)
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 3, 12), 50)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="permission_requests_report.xlsx"'},
+    )

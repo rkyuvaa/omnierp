@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../../utils/api';
 import Layout from '../../components/Layout';
 import toast from 'react-hot-toast';
-import { PlusCircle, Clock, X, ChevronDown } from 'lucide-react';
+import { PlusCircle, Clock, X, ChevronDown, Download } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
 const STATUS_BADGE = {
@@ -63,6 +63,7 @@ export default function Requests() {
   const [permForm, setPermForm] = useState({ session: 'morning', duration_hours: 1.0 });
   const [odForm, setODForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [selectedEmp, setSelectedEmp] = useState('');
   const [leaveBalances, setLeaveBalances] = useState([]);
   const [balancesLoading, setBalancesLoading] = useState(false);
@@ -347,6 +348,50 @@ export default function Requests() {
               style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, background: 'var(--bg2)', border: '1px solid var(--border)' }}>
               <PlusCircle size={14} /> Apply On-Duty
             </button>
+            {user?.is_superadmin && (
+              <button
+                className="btn"
+                disabled={exporting}
+                onClick={async () => {
+                  setExporting(true);
+                  try {
+                    const endpointMap = {
+                      od: '/hr/onduty/export',
+                      leave: '/hr/leave/export',
+                      permission: '/hr/permission/export',
+                    };
+                    const filenameMap = {
+                      od: 'onduty_requests_report.xlsx',
+                      leave: 'leave_requests_report.xlsx',
+                      permission: 'permission_requests_report.xlsx',
+                    };
+                    const res = await api.get(endpointMap[tab], {
+                      params: {
+                        employee_id: selectedEmp || undefined,
+                        status: statusFilter !== 'all' ? statusFilter : undefined,
+                      },
+                      responseType: 'blob',
+                    });
+                    const url = window.URL.createObjectURL(new Blob([res.data]));
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.setAttribute('download', filenameMap[tab]);
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    window.URL.revokeObjectURL(url);
+                    toast.success('Report exported');
+                  } catch (e) {
+                    toast.error(e.response?.data?.detail || 'Failed to export report');
+                  } finally {
+                    setExporting(false);
+                  }
+                }}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, background: '#166534', color: '#fff', border: 'none' }}
+              >
+                <Download size={14} /> {exporting ? 'Exporting...' : 'Export Excel'}
+              </button>
+            )}
           </div>
         </div>
 
