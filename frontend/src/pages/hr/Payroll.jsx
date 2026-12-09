@@ -9,7 +9,17 @@ const MONTH_NAMES = ['January','February','March','April','May','June','July','A
 
 export default function Payroll() {
   const { user } = useAuth();
-  const isHRAdmin = user?.is_superadmin || !!user?.module_permissions?.hr?.can_edit || !!user?.module_permissions?.hr?.can_delete;
+  const hrPerms = user?.module_permissions?.hr;
+  const payrollMenu = hrPerms?.menus?.['/hr/payroll'];
+  const isHRAdmin = Boolean(
+    user?.is_superadmin ||
+    hrPerms?.can_edit ||
+    hrPerms?.can_delete ||
+    hrPerms?.scope === 'all' ||
+    payrollMenu?.create ||
+    payrollMenu?.edit ||
+    payrollMenu?.delete
+  );
   const today = new Date();
   const [month, setMonth] = useState(today.getMonth() + 1);
   const [year, setYear] = useState(today.getFullYear());
