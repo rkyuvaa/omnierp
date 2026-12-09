@@ -6,7 +6,7 @@ from datetime import datetime
 from calendar import monthrange
 from app.database import get_db
 from app.models import User, FormDefinition
-from app.auth import get_current_user, require_admin
+from app.auth import get_current_user, require_hr_admin
 from app.hr_models import HRPayrollRecord, HREmployee, HRAttendanceRecord, HRLeaveBalance, HRLeaveType, HRSalaryTemplate, HRSalaryComponent, HRArrearRecord, HRConfig, HRLeaveRequest, HRLopWaterfallRule
 from app.routers.hr_config import get_hr_config
 from app.utils.pdf import generate_payslip_html, render_to_pdf
@@ -875,7 +875,7 @@ def run_sync(db: Session = Depends(get_db)):
     return {"status": "success", "logs": logs, "database_arrears": arrear_list}
 
 @router.get("/debug/{emp_id}")
-def debug_payroll(emp_id: int, month: int, year: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def debug_payroll(emp_id: int, month: int, year: int, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     """Debug endpoint to inspect salary component resolution for an employee"""
     emp = db.query(HREmployee).filter(HREmployee.id == emp_id).first()
     if not emp:
@@ -903,7 +903,7 @@ def debug_payroll(emp_id: int, month: int, year: int, db: Session = Depends(get_
 
 
 @router.post("/generate")
-def generate_payroll(data: PayrollGenerate, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def generate_payroll(data: PayrollGenerate, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     results = []
     for emp_id in data.employee_ids:
         emp = db.query(HREmployee).filter(HREmployee.id == emp_id).first()
@@ -1154,7 +1154,7 @@ def _revert_one_time_deductions(db: Session, record: HRPayrollRecord):
 
 
 @router.post("/{record_id}/finalize")
-def finalize_payroll(record_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def finalize_payroll(record_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     record = db.query(HRPayrollRecord).filter(HRPayrollRecord.id == record_id).first()
     if not record: raise HTTPException(404, "Payroll record not found")
     if record.status != "finalized":
@@ -1166,7 +1166,7 @@ def finalize_payroll(record_id: int, db: Session = Depends(get_db), current_user
 
 
 @router.delete("/{record_id}")
-def delete_payroll_record(record_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def delete_payroll_record(record_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     record = db.query(HRPayrollRecord).filter(HRPayrollRecord.id == record_id).first()
     if not record: raise HTTPException(404, "Payroll record not found")
     if record.status == "finalized":
@@ -1178,7 +1178,7 @@ def delete_payroll_record(record_id: int, db: Session = Depends(get_db), current
 
 
 @router.post("/bulk-delete")
-def bulk_delete_payroll(data: BulkDeleteRequest, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def bulk_delete_payroll(data: BulkDeleteRequest, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     if not data.record_ids:
         return {"message": "No records selected"}
     records = db.query(HRPayrollRecord).filter(HRPayrollRecord.id.in_(data.record_ids)).all()
@@ -1192,7 +1192,7 @@ def bulk_delete_payroll(data: BulkDeleteRequest, db: Session = Depends(get_db), 
 
 
 @router.post("/bulk-update-status")
-def bulk_update_payroll_status(data: BulkUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def bulk_update_payroll_status(data: BulkUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     if not data.record_ids:
         return {"message": "No records selected"}
     
@@ -1455,7 +1455,7 @@ def download_payslip(record_id: int, db: Session = Depends(get_db), current_user
 
 
 @router.post("/{record_id}/send-payslip")
-def email_payslip(record_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def email_payslip(record_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     """Generate and email payslip PDF to the employee."""
     record = db.query(HRPayrollRecord).filter(HRPayrollRecord.id == record_id).first()
     if not record: raise HTTPException(404, "Payroll record not found")
@@ -1494,7 +1494,7 @@ def email_payslip(record_id: int, db: Session = Depends(get_db), current_user: U
 
 
 @router.post("/bulk-send-payslips")
-def bulk_email_payslips(data: BulkSendPayslipsSchema, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def bulk_email_payslips(data: BulkSendPayslipsSchema, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     """Bulk email payslips to multiple selected employees."""
     sent = 0
     failed = 0
@@ -1625,7 +1625,7 @@ class ArrearManualRequest(BaseModel):
     remarks: Optional[str] = None
 
 @router.post("/arrears/hold")
-def hold_arrear(data: ArrearHoldRequest, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def hold_arrear(data: ArrearHoldRequest, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     arrear = HRArrearRecord(
         employee_id=data.employee_id,
         held_month=data.month,
@@ -1639,7 +1639,7 @@ def hold_arrear(data: ArrearHoldRequest, db: Session = Depends(get_db), current_
     return {"message": "Arrear held successfully", "arrear_id": arrear.id}
 
 @router.post("/arrears/manual")
-def manual_arrear(data: ArrearManualRequest, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def manual_arrear(data: ArrearManualRequest, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     if data.type == "add":
         orig_m = data.original_month or data.target_month
         orig_y = data.original_year or data.target_year
@@ -1701,7 +1701,7 @@ def manual_arrear(data: ArrearManualRequest, db: Session = Depends(get_db), curr
     return {"message": f"Arrear manual {data.type} created successfully", "arrear_id": arrear.id}
 
 @router.post("/arrears/already-paid/{arrear_id}")
-def mark_arrear_already_paid(arrear_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def mark_arrear_already_paid(arrear_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     arrear = db.query(HRArrearRecord).filter(HRArrearRecord.id == arrear_id).first()
     if not arrear:
         raise HTTPException(404, "Arrear record not found")
@@ -1716,7 +1716,7 @@ def mark_arrear_already_paid(arrear_id: int, db: Session = Depends(get_db), curr
     return {"message": "Arrear marked as already paid successfully"}
 
 @router.post("/arrears/pay")
-def pay_arrears(data: ArrearPayRequest, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def pay_arrears(data: ArrearPayRequest, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     arrear = db.query(HRArrearRecord).filter(HRArrearRecord.id == data.arrear_id).first()
     if not arrear: raise HTTPException(404, "Arrear record not found")
     if arrear.status != "held": raise HTTPException(400, "Arrear is already paid or cancelled")
@@ -1761,7 +1761,7 @@ def pay_arrears(data: ArrearPayRequest, db: Session = Depends(get_db), current_u
     return {"message": "Arrear payout processed", "amount_paid": pay_amt}
 
 @router.get("/arrears/pending-list")
-def list_pending_arrears(db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def list_pending_arrears(db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     # 1. Get distinct employee IDs from the arrear table to avoid complex join/distinct queries
     arrear_emp_ids = db.query(HRArrearRecord.employee_id).distinct().all()
     emp_ids = [r[0] for r in arrear_emp_ids if r[0] is not None]
@@ -1821,7 +1821,7 @@ def get_employee_arrears(employee_id: int, status: Optional[str] = None, db: Ses
     } for a in arrears]
 
 @router.post("/arrears/revert/{arrear_id}")
-def revert_arrear_payout(arrear_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def revert_arrear_payout(arrear_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     arrear = db.query(HRArrearRecord).filter(HRArrearRecord.id == arrear_id).first()
     if not arrear: raise HTTPException(404, "Arrear not found")
     if arrear.status != "paid": raise HTTPException(400, "Only paid arrears can be reverted")
@@ -1832,7 +1832,7 @@ def revert_arrear_payout(arrear_id: int, db: Session = Depends(get_db), current_
     return {"message": "Payout reverted to held status"}
 
 @router.delete("/arrears/{arrear_id}")
-def delete_arrear(arrear_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def delete_arrear(arrear_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_hr_admin)):
     arrear = db.query(HRArrearRecord).filter(HRArrearRecord.id == arrear_id).first()
     if not arrear: raise HTTPException(404, "Arrear not found")
     db.delete(arrear)

@@ -79,6 +79,12 @@ def require_admin(current_user: User = Depends(get_current_user), db: Session = 
                 
     raise HTTPException(status_code=403, detail="Admin required")
 
+def require_hr_admin(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+    if not is_hr_admin(current_user, db):
+        raise HTTPException(status_code=403, detail="HR Admin access required")
+    return current_user
+
+
 def is_hr_admin(user: User, db: Session) -> bool:
     if not user:
         return False
@@ -115,6 +121,12 @@ def is_hr_admin(user: User, db: Session) -> bool:
             hr_mod_perm = perms.get("modules", {}).get("hr", {})
             if hr_mod_perm.get("can_edit") or hr_mod_perm.get("can_delete"):
                 return True
+            if hr_mod_perm.get("enabled") is not False:
+                if hr_mod_perm.get("scope") == "all":
+                    return True
+                for m in (hr_mod_perm.get("menus") or {}).values():
+                    if isinstance(m, dict) and (m.get("edit") or m.get("delete") or m.get("create") or m.get("approve")):
+                        return True
 
     # Also check user's direct role if role_id differed
     if user.role_id and user.role_id != role_id:
@@ -126,6 +138,12 @@ def is_hr_admin(user: User, db: Session) -> bool:
             hr_mod_perm = perms.get("modules", {}).get("hr", {})
             if hr_mod_perm.get("can_edit") or hr_mod_perm.get("can_delete"):
                 return True
+            if hr_mod_perm.get("enabled") is not False:
+                if hr_mod_perm.get("scope") == "all":
+                    return True
+                for m in (hr_mod_perm.get("menus") or {}).values():
+                    if isinstance(m, dict) and (m.get("edit") or m.get("delete") or m.get("create") or m.get("approve")):
+                        return True
 
     return False
 
