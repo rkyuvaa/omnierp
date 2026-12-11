@@ -124,8 +124,10 @@ def is_hr_admin(user: User, db: Session) -> bool:
             if hr_mod_perm.get("enabled") is not False:
                 if hr_mod_perm.get("scope") == "all":
                     return True
+                if hr_mod_perm.get("scope") == "own":
+                    return False
                 for m in (hr_mod_perm.get("menus") or {}).values():
-                    if isinstance(m, dict) and (m.get("edit") or m.get("delete") or m.get("create") or m.get("approve")):
+                    if isinstance(m, dict) and (m.get("edit") or m.get("delete")):
                         return True
 
     # Also check user's direct role if role_id differed
@@ -141,8 +143,10 @@ def is_hr_admin(user: User, db: Session) -> bool:
             if hr_mod_perm.get("enabled") is not False:
                 if hr_mod_perm.get("scope") == "all":
                     return True
+                if hr_mod_perm.get("scope") == "own":
+                    return False
                 for m in (hr_mod_perm.get("menus") or {}).values():
-                    if isinstance(m, dict) and (m.get("edit") or m.get("delete") or m.get("create") or m.get("approve")):
+                    if isinstance(m, dict) and (m.get("edit") or m.get("delete")):
                         return True
 
     return False
