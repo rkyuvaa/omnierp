@@ -48,7 +48,19 @@ function getAvatarBg() {
 
 export default function Attendance() {
   const { user } = useAuth();
-  const isHRAdmin = user?.is_superadmin || !!user?.module_permissions?.hr?.can_edit || !!user?.module_permissions?.hr?.can_delete;
+  const hrPerms = user?.module_permissions?.hr;
+  const attMenu = hrPerms?.menus?.['/hr/attendance'];
+  const isHRAdmin = Boolean(
+    user?.is_superadmin ||
+    hrPerms?.can_edit ||
+    hrPerms?.can_delete ||
+    (hrPerms?.scope !== 'own' && (
+      hrPerms?.scope === 'all' ||
+      attMenu?.edit ||
+      attMenu?.delete ||
+      attMenu?.create
+    ))
+  );
   const today = new Date();
   const [month, setMonth] = useState(today.getMonth() + 1);
   const [year, setYear] = useState(today.getFullYear());
