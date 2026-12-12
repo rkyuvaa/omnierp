@@ -478,7 +478,7 @@ def export_employees_excel(
         "Department ID", "Department Name", "Branch ID", "Branch Name",
         "Manager ID", "Manager Name", "L2 Manager ID", "CC Manager IDs",
         "Shift ID", "Shift Name", "Date of Joining", "Date of Leaving",
-        "Basic Salary", "Salary Category", "Salary Template ID", "Biometric ID",
+        "Basic Salary", "CTC", "Salary Category", "Salary Template ID", "Biometric ID",
         "UAN", "ESI Number", "Mobile Punch Enabled", "Advance Opening Balance",
         "Status", "Linked User ID", "Linked User Name", "Created At"
     ]
@@ -499,6 +499,7 @@ def export_employees_excel(
     emp_map = {e.id: e.name for e in employees}
 
     from app.models import User
+    from app.routers.hr_payroll import _resolve_components, _calculate_components
     users = db.query(User).all()
     user_map = {u.id: (u.username or u.name or u.email) for u in users}
 
@@ -506,6 +507,25 @@ def export_employees_excel(
         mgr_name = emp_map.get(e.manager_id, "") if e.manager_id else ""
         user_name = user_map.get(e.user_id, "") if e.user_id else ""
         cc_ids = e.cc_manager_ids if isinstance(e.cc_manager_ids, list) else []
+
+        gross = float(e.basic_salary or 0)
+        ctc_val = 0.0
+        if gross > 0:
+            comps = _resolve_components(db, e)
+            if comps:
+                has_esi = bool(
+                    getattr(e, "esi_number", None)
+                    and str(e.esi_number).strip()
+                    and str(e.esi_number).strip() not in ("-", "None")
+                )
+                res_list, _ = _calculate_components(
+                    gross, comps, pro_rata_ratio=1.0, nominal_ctc=gross, has_esi_number=has_esi
+                )
+                total_earnings = sum(r["amount"] for r in res_list if r.get("component_type") == "earning")
+                total_contrib = sum(r["amount"] for r in res_list if r.get("component_type") == "employer_contribution")
+                ctc_val = round(total_earnings + total_contrib, 2)
+            else:
+                ctc_val = round(gross, 2)
 
         row_data = [
             e.id,
@@ -526,7 +546,8 @@ def export_employees_excel(
             e.shift.name if e.shift else "",
             str(e.date_of_joining) if e.date_of_joining else "",
             str(e.date_of_leaving) if e.date_of_leaving else "",
-            float(e.basic_salary or 0),
+            gross,
+            ctc_val,
             e.salary_category or "regular",
             e.salary_template_id or "",
             e.biometric_id or "",
