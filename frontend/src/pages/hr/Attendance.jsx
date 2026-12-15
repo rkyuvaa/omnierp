@@ -605,6 +605,111 @@ export default function Attendance() {
     toast.success('Detailed attendance exported successfully!');
   };
 
+  const downloadCsv = (headers, rows, filename, successMsg) => {
+    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvLines = [headers.map(escapeCell).join(','), ...rows.map(r => r.map(escapeCell).join(','))];
+    const BOM = new Uint8Array([0xEF, 0xBB, 0xBF]);
+    const blob = new Blob([BOM, csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(successMsg);
+  };
+
+  const handleExportPunchesSummary = () => {
+    if (filteredPunches.length === 0) {
+      toast.error('No raw punches found for this period');
+      return;
+    }
+    const byEmp = new Map();
+    filteredPunches.forEach(p => {
+      const key = `${p.employee_id || p.employee_code}`;
+      const dt = new Date(p.punch_time);
+      const dayKey = !isNaN(dt) ? dt.toISOString().slice(0, 10) : String(p.punch_time).slice(0, 10);
+      if (!byEmp.has(key)) {
+        byEmp.set(key, {
+          code: p.employee_code || '',
+          name: p.employee_name || '',
+          days: new Set(),
+          total: 0,
+          mobile: 0,
+          biometric: 0,
+          firstMs: null,
+          lastMs: null,
+          firstStr: '',
+          lastStr: '',
+        });
+      }
+      const entry = byEmp.get(key);
+      entry.total += 1;
+      entry.days.add(dayKey);
+      if (p.source === 'mobile') entry.mobile += 1;
+      else entry.biometric += 1;
+
+      const ms = dt.getTime();
+      const formatted = !isNaN(ms) ? dt.toLocaleString('en-IN') : String(p.punch_time || '');
+      if (!isNaN(ms)) {
+        if (entry.firstMs === null || ms < entry.firstMs) {
+          entry.firstMs = ms;
+          entry.firstStr = formatted;
+        }
+        if (entry.lastMs === null || ms > entry.lastMs) {
+          entry.lastMs = ms;
+          entry.lastStr = formatted;
+        }
+      }
+    });
+
+    const headers = [
+      'Employee ID', 'Employee Name', 'Days Punched', 'Total Punches',
+      'Mobile Punches', 'Biometric Punches', 'First Punch', 'Last Punch'
+    ];
+    const rows = Array.from(byEmp.values()).map(e => [
+      e.code, e.name, e.days.size, e.total, e.mobile, e.biometric, e.firstStr, e.lastStr
+    ]);
+    const monthName = MONTH_NAMES[month - 1] || 'month';
+    downloadCsv(headers, rows, `raw_punch_summary_${monthName}_${year}.csv`, 'Raw punch summary exported!');
+  };
+
+  const handleExportPunchesDetailed = () => {
+    if (filteredPunches.length === 0) {
+      toast.error('No raw punches found for this period');
+      return;
+    }
+    const headers = [
+      'Employee ID', 'Employee Name', 'Date', 'Day', 'Punch Time',
+      'Source / Device', 'Location Details', 'Latitude', 'Longitude'
+    ];
+    const rows = filteredPunches.map(p => {
+      const dt = new Date(p.punch_time);
+      const valid = !isNaN(dt);
+      const dateStr = valid ? dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : String(p.punch_time || '');
+      const dayStr = valid ? dt.toLocaleDateString('en-IN', { weekday: 'short' }) : '';
+      const timeStr = valid ? dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+      const sourceLabel = p.source === 'mobile' ? 'Mobile' : 'Biometric';
+      const loc = p.source === 'mobile' ? (p.location_name || 'GPS Coordinates Available') : 'Biometric Terminal';
+      return [
+        p.employee_code || '',
+        p.employee_name || '',
+        dateStr,
+        dayStr,
+        timeStr,
+        sourceLabel,
+        loc,
+        p.latitude ?? '',
+        p.longitude ?? ''
+      ];
+    });
+    const monthName = MONTH_NAMES[month - 1] || 'month';
+    downloadCsv(headers, rows, `raw_punch_details_${monthName}_${year}.csv`, 'Raw punch details exported!');
+  };
+
 
   // Filter employees based on search
   const filteredEmployees = employees.filter(emp => 
@@ -708,7 +813,7 @@ export default function Attendance() {
           {(isHRAdmin || user?.module_permissions?.hr?.can_read) && (
             <>
               <button 
-                onClick={handleExport} 
+                onClick={() => (tab === 'punches' ? handleExportPunchesSummary() : handleExport())} 
                 className="btn" 
                 style={{ 
                   background: 'var(--bg2)', 
@@ -731,7 +836,7 @@ export default function Attendance() {
               </button>
 
               <button 
-                onClick={handleExportDetailed} 
+                onClick={() => (tab === 'punches' ? handleExportPunchesDetailed() : handleExportDetailed())} 
                 className="btn" 
                 style={{ 
                   background: 'var(--bg2)', 
