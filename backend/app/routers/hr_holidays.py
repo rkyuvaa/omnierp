@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional
 from datetime import date, datetime
 from fastapi.responses import StreamingResponse
@@ -19,12 +19,26 @@ class HolidayCreate(BaseModel):
     branch_id: Optional[int] = None
     holiday_type: str = "national"  # national / company
 
+    @field_validator("branch_id", mode="before")
+    @classmethod
+    def _empty_branch_to_none(cls, v):
+        if v == "" or v is None:
+            return None
+        return int(v)
+
 class HolidayUpdate(BaseModel):
     name: Optional[str] = None
     date: Optional[date] = None
     branch_id: Optional[int] = None
     holiday_type: Optional[str] = None
     is_active: Optional[bool] = None
+
+    @field_validator("branch_id", mode="before")
+    @classmethod
+    def _empty_branch_to_none(cls, v):
+        if v == "" or v is None:
+            return None
+        return int(v)
 
 def serialize(h: HRHoliday):
     return {

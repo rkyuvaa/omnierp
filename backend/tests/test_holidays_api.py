@@ -43,7 +43,7 @@ def test_update_holiday_clears_branch_to_all_branches():
 
     updated = update_holiday(
         created["id"],
-        HolidayUpdate(name="Pongal", branch_id=None),
+        HolidayUpdate(name="Pongal", branch_id=""),
         db=db,
         current_user=admin,
     )

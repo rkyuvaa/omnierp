@@ -238,8 +238,13 @@ export default function HRConfigurations() {
         if (form.id) await api.put(`/hr/leave/types/${form.id}`, form);
         else await api.post('/hr/leave/types', form);
       } else if (modal === 'holiday') {
+        if (!form.name?.trim() || !form.date) {
+          toast.error('Holiday Name and Date are required');
+          setSaving(false);
+          return;
+        }
         const holidayPayload = {
-          name: form.name,
+          name: form.name.trim(),
           date: form.date,
           holiday_type: form.holiday_type || 'national',
           branch_id: form.branch_id ? parseInt(form.branch_id, 10) : null,
