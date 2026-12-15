@@ -43,10 +43,11 @@ def test_update_holiday_clears_branch_to_all_branches():
 
     updated = update_holiday(
         created["id"],
-        HolidayUpdate(name="Pongal", branch_id=""),
+        HolidayUpdate(name="Pongal", date=date(2026, 1, 15), branch_id=""),
         db=db,
         current_user=admin,
     )
+    assert updated["date"] == "2026-01-15"
     assert updated["branch_id"] is None
     assert updated["branch_name"] == "All Branches"
 

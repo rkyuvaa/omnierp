@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, field_validator
 from typing import Optional
-from datetime import date, datetime
+from datetime import date as DateType, datetime
 from fastapi.responses import StreamingResponse
 import openpyxl
 import io
@@ -15,7 +15,7 @@ router = APIRouter()
 
 class HolidayCreate(BaseModel):
     name: str
-    date: date
+    date: DateType
     branch_id: Optional[int] = None
     holiday_type: str = "national"  # national / company
 
@@ -28,7 +28,7 @@ class HolidayCreate(BaseModel):
 
 class HolidayUpdate(BaseModel):
     name: Optional[str] = None
-    date: Optional[date] = None
+    date: Optional[DateType] = None
     branch_id: Optional[int] = None
     holiday_type: Optional[str] = None
     is_active: Optional[bool] = None
@@ -138,7 +138,7 @@ async def import_holidays_excel(
         errors = []
         
         def safe_date(val):
-            if isinstance(val, (date, datetime)): return val
+            if isinstance(val, (DateType, datetime)): return val
             if val is None or str(val).strip() == "": return None
             try:
                 for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
