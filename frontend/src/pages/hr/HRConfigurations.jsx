@@ -238,8 +238,14 @@ export default function HRConfigurations() {
         if (form.id) await api.put(`/hr/leave/types/${form.id}`, form);
         else await api.post('/hr/leave/types', form);
       } else if (modal === 'holiday') {
-        if (form.id) await api.put(`/hr/holidays/${form.id}`, form);
-        else await api.post('/hr/holidays/', form);
+        const holidayPayload = {
+          name: form.name,
+          date: form.date,
+          holiday_type: form.holiday_type || 'national',
+          branch_id: form.branch_id ? parseInt(form.branch_id, 10) : null,
+        };
+        if (form.id) await api.put(`/hr/holidays/${form.id}`, holidayPayload);
+        else await api.post('/hr/holidays/', holidayPayload);
       } else if (modal === 'biometric') {
         if (form.id) await api.put(`/hr/biometric/machines/${form.id}`, form);
         else await api.post('/hr/biometric/machines', form);
@@ -435,7 +441,7 @@ export default function HRConfigurations() {
                 title={h.name}
                 badge={h.holiday_type === 'national' ? 'National' : 'Company'}
                 badgeColor={h.holiday_type === 'national' ? '#6366f1' : '#f59e0b'}
-                subtitle={h.date}
+                subtitle={h.date ? `${new Date(`${h.date}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} (${h.date})` : ''}
                 extra={h.branch_name || 'All Branches'}
                 onEdit={() => openModal('holiday', h)}
                 onDelete={() => deleteItem('holiday', h.id)}
@@ -731,7 +737,15 @@ export default function HRConfigurations() {
             {modal === 'holiday' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div><label style={labelStyle}>Holiday Name</label><input value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} style={inputStyle} /></div>
-                <div><label style={labelStyle}>Date</label><input type="date" value={form.date || ''} onChange={e => setForm({ ...form, date: e.target.value })} style={inputStyle} /></div>
+                <div>
+                  <label style={labelStyle}>Date</label>
+                  <input type="date" value={form.date || ''} onChange={e => setForm({ ...form, date: e.target.value })} style={inputStyle} />
+                  {form.date && (
+                    <div style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600, marginTop: 4 }}>
+                      Selected: {new Date(`${form.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
+                    </div>
+                  )}
+                </div>
                 <div><label style={labelStyle}>Type</label>
                   <select value={form.holiday_type || 'national'} onChange={e => setForm({ ...form, holiday_type: e.target.value })} style={inputStyle}>
                     <option value="national">National Holiday</option>
