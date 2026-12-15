@@ -8,7 +8,7 @@ import openpyxl
 import io
 from app.database import get_db
 from app.models import User
-from app.auth import get_current_user
+from app.auth import get_current_user, is_hr_admin
 from app.hr_models import HRHoliday
 
 router = APIRouter()
@@ -41,6 +41,7 @@ def serialize(h: HRHoliday):
 def list_holidays(
     branch_id: Optional[int] = None,
     year: Optional[int] = None,
+    month: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -50,25 +51,35 @@ def list_holidays(
         q = q.filter((HRHoliday.branch_id == branch_id) | (HRHoliday.branch_id == None))
     if year:
         q = q.filter(extract('year', HRHoliday.date) == year)
+    if month:
+        q = q.filter(extract('month', HRHoliday.date) == month)
     return [serialize(h) for h in q.order_by(HRHoliday.date).all()]
 
 @router.post("/")
 def create_holiday(data: HolidayCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    if not is_hr_admin(current_user, db):
+        raise HTTPException(status_code=403, detail="HR Admin required")
     holiday = HRHoliday(**data.model_dump())
     db.add(holiday); db.commit(); db.refresh(holiday)
     return serialize(holiday)
 
 @router.put("/{holiday_id}")
 def update_holiday(holiday_id: int, data: HolidayUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    if not is_hr_admin(current_user, db):
+        raise HTTPException(status_code=403, detail="HR Admin required")
     holiday = db.query(HRHoliday).filter(HRHoliday.id == holiday_id).first()
     if not holiday: raise HTTPException(404, "Holiday not found")
-    for k, v in data.model_dump(exclude_none=True).items():
+    for k, v in data.model_dump(exclude_unset=True).items():
+        if k in ("name", "date", "holiday_type", "is_active") and v is None:
+            continue
         setattr(holiday, k, v)
     db.commit(); db.refresh(holiday)
     return serialize(holiday)
 
 @router.delete("/{holiday_id}")
 def delete_holiday(holiday_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    if not is_hr_admin(current_user, db):
+        raise HTTPException(status_code=403, detail="HR Admin required")
     holiday = db.query(HRHoliday).filter(HRHoliday.id == holiday_id).first()
     if not holiday: raise HTTPException(404, "Holiday not found")
     db.delete(holiday); db.commit()
@@ -102,6 +113,8 @@ async def import_holidays_excel(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    if not is_hr_admin(current_user, db):
+        raise HTTPException(status_code=403, detail="HR Admin required")
     try:
         contents = await file.read()
         wb = openpyxl.load_workbook(io.BytesIO(contents), data_only=True)
