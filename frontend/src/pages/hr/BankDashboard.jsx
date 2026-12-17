@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Layout from '../../components/Layout';
 import api from '../../utils/api';
+import toast from 'react-hot-toast';
 import {
   Landmark, TrendingUp, TrendingDown, Shield, Clock, CheckCircle2,
   XCircle, PlusCircle, RefreshCw, ChevronDown, X, Eye, Check,
@@ -200,7 +201,7 @@ export default function BankDashboard() {
       loadTransactions();
       loadDashboard();
     } catch (err) {
-      alert(err?.response?.data?.detail || 'Failed to add transaction');
+      toast.error(err?.response?.data?.detail || 'Failed to add transaction');
     }
     setActionLoading(false);
   };
@@ -220,7 +221,7 @@ export default function BankDashboard() {
       loadAccounts();
       loadDashboard();
     } catch (err) {
-      alert(err?.response?.data?.detail || 'Failed to add account');
+      toast.error(err?.response?.data?.detail || 'Failed to add account');
     }
     setActionLoading(false);
   };
@@ -231,7 +232,7 @@ export default function BankDashboard() {
       await api.post(`/bank/transactions/${txn.id}/verify`, { remarks: remarkInput });
       setDetailTxn(null); setRemarkInput('');
       loadTransactions(); loadDashboard();
-    } catch (err) { alert(err?.response?.data?.detail || 'Failed'); }
+    } catch (err) { toast.error(err?.response?.data?.detail || 'Failed'); }
     setActionLoading(false);
   };
 
@@ -241,18 +242,18 @@ export default function BankDashboard() {
       await api.post(`/bank/transactions/${txn.id}/approve`, { remarks: remarkInput });
       setDetailTxn(null); setRemarkInput('');
       loadTransactions(); loadDashboard();
-    } catch (err) { alert(err?.response?.data?.detail || 'Failed'); }
+    } catch (err) { toast.error(err?.response?.data?.detail || 'Failed'); }
     setActionLoading(false);
   };
 
   const handleReject = async (txn) => {
-    if (!remarkInput.trim()) { alert('Please enter rejection remarks'); return; }
+    if (!remarkInput.trim()) { toast.error('Please enter rejection remarks'); return; }
     setActionLoading(true);
     try {
       await api.post(`/bank/transactions/${txn.id}/reject`, { remarks: remarkInput });
       setDetailTxn(null); setRemarkInput('');
       loadTransactions(); loadDashboard();
-    } catch (err) { alert(err?.response?.data?.detail || 'Failed'); }
+    } catch (err) { toast.error(err?.response?.data?.detail || 'Failed'); }
     setActionLoading(false);
   };
 

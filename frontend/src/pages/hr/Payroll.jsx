@@ -3,12 +3,14 @@ import api from '../../utils/api';
 import Layout from '../../components/Layout';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth';
+import { useConfirm } from '../../hooks/useConfirm';
 import { ChevronLeft, ChevronRight, Download, Play, CheckCircle, Wallet, X, Clock, Plus, ArrowRight, Trash2, Mail, AlertTriangle, MoreVertical } from 'lucide-react';
 
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 export default function Payroll() {
   const { user } = useAuth();
+  const { askConfirm, confirmModal } = useConfirm();
   const hrPerms = user?.module_permissions?.hr;
   const payrollMenu = hrPerms?.menus?.['/hr/payroll'];
   const isHRAdmin = Boolean(
@@ -158,7 +160,7 @@ export default function Payroll() {
   }
 
   async function finalizeRecord(id) {
-    if (!confirm('Finalize this payroll? This cannot be undone.')) return;
+    if (!(await askConfirm({ title: 'Finalize Payroll', message: 'Finalize this payroll? This cannot be undone.', confirmText: 'Finalize', variant: 'warning' }))) return;
     try {
       await api.post(`/hr/payroll/${id}/finalize`);
       toast.success('Payroll finalized');
@@ -167,7 +169,7 @@ export default function Payroll() {
   }
 
   async function deleteRecord(id) {
-    if (!confirm('Delete this payroll record? This action cannot be undone.')) return;
+    if (!(await askConfirm({ title: 'Delete Payroll Record', message: 'Delete this payroll record? This action cannot be undone.', confirmText: 'Delete', variant: 'danger' }))) return;
     try {
       await api.delete(`/hr/payroll/${id}`);
       toast.success('Record deleted');
@@ -178,7 +180,7 @@ export default function Payroll() {
   async function bulkDelete() {
     if (selected.length === 0) return;
     const count = selected.length;
-    if (!confirm(`Are you sure you want to delete ${count} selected payroll records?`)) return;
+    if (!(await askConfirm({ title: 'Bulk Delete Payroll', message: `Are you sure you want to delete ${count} selected payroll records?`, confirmText: `Delete ${count}`, variant: 'danger' }))) return;
     
     const recordIds = records.filter(r => selected.includes(r.employee_id)).map(r => r.id);
     setLoading(true);
@@ -822,6 +824,7 @@ export default function Payroll() {
           onRefresh={fetchPayroll} 
         />
       )}
+      {confirmModal}
     </Layout>
   );
 }

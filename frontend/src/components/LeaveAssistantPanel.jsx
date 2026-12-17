@@ -38,22 +38,6 @@ export default function LeaveAssistantPanel({
   const [regReason, setRegReason] = useState('');
   const [submittingId, setSubmittingId] = useState(null);
 
-  // Admin state
-  const [adminSettings, setAdminSettings] = useState(null);
-  const [policies, setPolicies] = useState([]);
-  const [audits, setAudits] = useState([]);
-  const [policyForm, setPolicyForm] = useState({
-    title: 'Leave & Attendance Policy',
-    version: '1.0',
-    effective_date: new Date().toISOString().slice(0, 10),
-    raw_text: '',
-    activate: true,
-  });
-  const [policyFile, setPolicyFile] = useState(null);
-  const [sandboxMsg, setSandboxMsg] = useState('');
-  const [sandboxReply, setSandboxReply] = useState(null);
-  const [runningJob, setRunningJob] = useState(false);
-
   const chatEndRef = useRef(null);
 
   useEffect(() => {
@@ -75,29 +59,10 @@ export default function LeaveAssistantPanel({
       setConfig(cfgRes.data);
       setNudges(regRes.data || []);
       setSessions(sessRes.data || []);
-
-      if (cfgRes.data?.is_hr_admin) {
-        loadAdminData();
-      }
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load Leave Assistant'));
     } finally {
       setLoadingCfg(false);
-    }
-  }
-
-  async function loadAdminData() {
-    try {
-      const [st, pol, aud] = await Promise.all([
-        api.get('/hr/leave-assistant/settings'),
-        api.get('/hr/leave-assistant/policies'),
-        api.get('/hr/leave-assistant/audit?limit=40'),
-      ]);
-      setAdminSettings(st.data);
-      setPolicies(pol.data || []);
-      setAudits(aud.data || []);
-    } catch {
-      // Non-admin or disabled
     }
   }
 
@@ -241,77 +206,6 @@ export default function LeaveAssistantPanel({
       toast.error(getErrorMessage(err, 'Submission failed'));
     } finally {
       setSubmittingId(null);
-    }
-  }
-
-  async function saveSettings(e) {
-    e.preventDefault();
-    try {
-      await api.post('/hr/leave-assistant/settings', adminSettings);
-      toast.success('Assistant settings saved');
-      loadInitial();
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to save settings'));
-    }
-  }
-
-  async function uploadPolicy(e) {
-    e.preventDefault();
-    try {
-      const fd = new FormData();
-      fd.append('title', policyForm.title);
-      fd.append('version', policyForm.version);
-      fd.append('effective_date', policyForm.effective_date);
-      fd.append('activate', String(policyForm.activate));
-      if (policyForm.raw_text) fd.append('raw_text', policyForm.raw_text);
-      if (policyFile) fd.append('file', policyFile);
-      await api.post('/hr/leave-assistant/policies', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      toast.success('Policy uploaded');
-      setPolicyFile(null);
-      setPolicyForm((p) => ({ ...p, raw_text: '' }));
-      loadAdminData();
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Policy upload failed'));
-    }
-  }
-
-  async function activatePolicyVersion(id) {
-    try {
-      await api.post(`/hr/leave-assistant/policies/${id}/activate`);
-      toast.success('Policy version activated');
-      loadAdminData();
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Activation failed'));
-    }
-  }
-
-  async function runSandboxTest() {
-    if (!sandboxMsg.trim()) return;
-    try {
-      const res = await api.post('/hr/leave-assistant/admin/test-prompt', { message: sandboxMsg });
-      setSandboxReply(res.data);
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Sandbox test failed'));
-    }
-  }
-
-  async function triggerJob(endpoint, label) {
-    setRunningJob(true);
-    try {
-      const res = await api.post(endpoint, {});
-      toast.success(`${label} completed`);
-      loadAdminData();
-      if (endpoint.includes('month-end')) {
-        toast(`Drafts: ${res.data.draft_count} | Email: ${res.data.email_status}`, { duration: 5000 });
-      } else {
-        toast(`Scanned: ${res.data.employees_scanned} | Nudges: ${res.data.nudges_created}`, { duration: 5000 });
-      }
-    } catch (err) {
-      toast.error(getErrorMessage(err, `${label} failed`));
-    } finally {
-      setRunningJob(false);
     }
   }
 

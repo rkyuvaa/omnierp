@@ -3,6 +3,7 @@ import api, { getErrorMessage } from '../../utils/api';
 import Layout from '../../components/Layout';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth';
+import { useConfirm } from '../../hooks/useConfirm';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -48,6 +49,7 @@ function getAvatarBg() {
 
 export default function Attendance() {
   const { user } = useAuth();
+  const { askConfirm, confirmModal } = useConfirm();
   const hrPerms = user?.module_permissions?.hr;
   const attMenu = hrPerms?.menus?.['/hr/attendance'];
   const isHRAdmin = Boolean(
@@ -131,7 +133,7 @@ export default function Attendance() {
   }
 
   async function recomputeRecords() {
-    if (!window.confirm('Recompute all records for this month? This will update statuses based on current shift rules.')) return;
+    if (!(await askConfirm({ title: 'Recompute Attendance', message: 'Recompute all records for this month? This will update statuses based on current shift rules.', confirmText: 'Recompute', variant: 'warning' }))) return;
     setLoading(true);
     try {
       await api.post('/hr/attendance/recompute', { month, year });
@@ -228,7 +230,7 @@ export default function Attendance() {
   };
 
   const handleRecalculateAuto = async () => {
-    if (!confirm('This will clear the manual override and automatically calculate this day based on active leave, holiday, and raw punches. Proceed?')) return;
+    if (!(await askConfirm({ title: 'Reset Manual Override', message: 'This will clear the manual override and automatically calculate this day based on active leave, holiday, and raw punches. Proceed?', confirmText: 'Recalculate', variant: 'warning' }))) return;
     try {
       await api.post('/hr/attendance/recalculate-day', {
         employee_id: correcting.emp.id,
@@ -814,48 +816,18 @@ export default function Attendance() {
             <>
               <button 
                 onClick={() => (tab === 'punches' ? handleExportPunchesSummary() : handleExport())} 
-                className="btn" 
-                style={{ 
-                  background: 'var(--bg2)', 
-                  border: '1px solid rgba(226, 232, 240, 0.8)', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: 5, 
-                  fontWeight: 700, 
-                  fontSize: 11.5,
-                  borderRadius: 8,
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s',
-                  flexShrink: 0,
-                  padding: '5px 10px'
-                }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--bg3)'; e.currentTarget.style.borderColor = 'var(--border)'; }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'var(--bg2)'; e.currentTarget.style.borderColor = 'rgba(226, 232, 240, 0.8)'; }}
+                className="btn btn-secondary btn-sm"
+                style={{ flexShrink: 0 }}
               >
-                <Download size={12} style={{ color: '#16a34a' }} /> Export Summary
+                <Download size={13} style={{ color: '#16a34a' }} /> Export Summary
               </button>
 
               <button 
                 onClick={() => (tab === 'punches' ? handleExportPunchesDetailed() : handleExportDetailed())} 
-                className="btn" 
-                style={{ 
-                  background: 'var(--bg2)', 
-                  border: '1px solid rgba(226, 232, 240, 0.8)', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: 5, 
-                  fontWeight: 700, 
-                  fontSize: 11.5,
-                  borderRadius: 8,
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s',
-                  flexShrink: 0,
-                  padding: '5px 10px'
-                }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--bg3)'; e.currentTarget.style.borderColor = 'var(--border)'; }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'var(--bg2)'; e.currentTarget.style.borderColor = 'rgba(226, 232, 240, 0.8)'; }}
+                className="btn btn-secondary btn-sm"
+                style={{ flexShrink: 0 }}
               >
-                <Download size={12} style={{ color: '#3b82f6' }} /> Export In/Out Details
+                <Download size={13} style={{ color: '#3b82f6' }} /> Export In/Out Details
               </button>
             </>
           )}
@@ -870,49 +842,19 @@ export default function Attendance() {
                   setSelectedFile(null);
                   setImportResults(null);
                 }} 
-                className="btn" 
-                style={{ 
-                  background: 'var(--bg2)', 
-                  border: '1px solid rgba(226, 232, 240, 0.8)', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: 5, 
-                  fontWeight: 700, 
-                  fontSize: 11.5,
-                  borderRadius: 8,
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s',
-                  flexShrink: 0,
-                  padding: '5px 10px'
-                }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--bg3)'; e.currentTarget.style.borderColor = 'var(--border)'; }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'var(--bg2)'; e.currentTarget.style.borderColor = 'rgba(226, 232, 240, 0.8)'; }}
+                className="btn btn-secondary btn-sm"
+                style={{ flexShrink: 0 }}
               >
-                <Upload size={12} style={{ color: 'var(--accent)' }} /> Import Attendance
+                <Upload size={13} style={{ color: 'var(--accent)' }} /> Import Attendance
               </button>
 
               <button 
                 onClick={runViolationScan} 
                 disabled={scanning} 
-                className="btn" 
-                style={{ 
-                  background: 'var(--bg2)', 
-                  border: '1px solid rgba(226, 232, 240, 0.8)', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: 5, 
-                  fontWeight: 700, 
-                  fontSize: 11.5,
-                  borderRadius: 8,
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-                  transition: 'all 0.2s',
-                  flexShrink: 0,
-                  padding: '5px 10px'
-                }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--bg3)'; e.currentTarget.style.borderColor = 'var(--border)'; }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'var(--bg2)'; e.currentTarget.style.borderColor = 'rgba(226, 232, 240, 0.8)'; }}
+                className="btn btn-secondary btn-sm"
+                style={{ flexShrink: 0 }}
               >
-                <AlertCircle size={12} color="#f59e0b" /> {scanning ? 'Scanning...' : 'Scan Violations'}
+                <AlertCircle size={13} color="#f59e0b" /> {scanning ? 'Scanning...' : 'Scan Violations'}
               </button>
 
               <button 
@@ -1710,6 +1652,7 @@ export default function Attendance() {
           50% { box-shadow: 0 0 0 4px rgba(234,179,8,0), 0 1px 4px rgba(234,179,8,0.5); }
         }
       `}</style>
+      {confirmModal}
     </Layout>
   );
 }

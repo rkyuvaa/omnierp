@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import Layout from '../../components/Layout';
+import { useConfirm } from '../../hooks/useConfirm';
 import toast from 'react-hot-toast';
 import { Settings, Clock, Calendar, Gift, Wifi, X, Plus, Trash2, RefreshCw, Upload, FileText, Download, GitBranch, Zap, Send, Globe, Bot } from 'lucide-react';
 import LeaveAssistantAdmin from '../../components/LeaveAssistantAdmin';
@@ -8,6 +9,7 @@ import LeaveAssistantAdmin from '../../components/LeaveAssistantAdmin';
 const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
 export default function HRConfigurations() {
+  const { askConfirm, confirmModal } = useConfirm();
   const [tab, setTab] = useState('shifts');
   const [shifts, setShifts] = useState([]);
   const [leaveTypes, setLeaveTypes] = useState([]);
@@ -198,7 +200,7 @@ export default function HRConfigurations() {
       toast.error('Please enable sync and configure a valid Webhook URL first.');
       return;
     }
-    if (!window.confirm('Are you sure you want to push all active employee records to your other app now?')) {
+    if (!(await askConfirm({ title: 'Sync All Employees', message: 'Are you sure you want to push all active employee records to your other app now?', confirmText: 'Sync Now', variant: 'warning' }))) {
       return;
     }
     setSyncingAll(true);
@@ -282,7 +284,7 @@ export default function HRConfigurations() {
   }
 
   async function deleteItem(type, id) {
-    if (!confirm('Are you sure you want to delete this?')) return;
+    if (!(await askConfirm({ title: 'Delete Configuration', message: 'Are you sure you want to delete this item? This cannot be undone.', confirmText: 'Delete', variant: 'danger' }))) return;
     try {
       if (type === 'shift') await api.delete(`/hr/shifts/${id}`);
       else if (type === 'leave') await api.delete(`/hr/leave/types/${id}`);
@@ -1625,6 +1627,7 @@ export default function HRConfigurations() {
           </div>
         )}
       </div>
+      {confirmModal}
     </Layout>
   );
 }

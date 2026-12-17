@@ -193,7 +193,7 @@ export default function FinanceImport() {
     }),
     btn: (variant = 'primary', disabled = false) => ({
       display: 'inline-flex', alignItems: 'center', gap: 8,
-      padding: '10px 22px', borderRadius: 8, border: 'none',
+      padding: '10px 22px', borderRadius: 8,
       fontWeight: 600, fontSize: 14, cursor: disabled ? 'not-allowed' : 'pointer',
       opacity: disabled ? 0.5 : 1, transition: 'all .15s',
       background: variant === 'primary' ? 'var(--accent)' :

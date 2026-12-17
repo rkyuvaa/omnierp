@@ -5,6 +5,7 @@ import Layout from '../../components/Layout';
 import toast from 'react-hot-toast';
 import { CheckCircle, XCircle, Clock, User, Calendar, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useConfirm } from '../../hooks/useConfirm';
 
 export function formatLeaveDuration(req) {
   if (!req) return '';
@@ -21,6 +22,7 @@ export function formatLeaveDuration(req) {
 
 export default function Approvals() {
   const { user } = useAuth();
+  const { askConfirm, confirmModal } = useConfirm();
   const [searchParams] = useSearchParams();
   const [approvers, setApprovers] = useState([]);
   const [selectedApprover, setSelectedApprover] = useState('');
@@ -145,7 +147,12 @@ export default function Approvals() {
   }
 
   async function handleBulkSandwichDecision(action) {
-    if (!confirm(`Are you sure you want to bulk ${action === 'deduct' ? 'deduct LOP for' : 'ignore'} all ${sandwichLeaves.length} sandwich Sundays?`)) {
+    if (!(await askConfirm({
+      title: 'Bulk Sandwich Decision',
+      message: `Are you sure you want to bulk ${action === 'deduct' ? 'deduct LOP for' : 'ignore'} all ${sandwichLeaves.length} sandwich Sundays?`,
+      confirmText: action === 'deduct' ? 'Deduct LOP' : 'Ignore All',
+      variant: action === 'deduct' ? 'danger' : 'warning',
+    }))) {
       return;
     }
     setBulkLoading(true);
@@ -687,6 +694,7 @@ export default function Approvals() {
           </div>
         </div>
       )}
+      {confirmModal}
     </Layout>
   );
 }
